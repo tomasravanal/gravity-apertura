@@ -1,47 +1,154 @@
-import type { Op, Sesion, Zona } from "./types";
+import { ABRIDOR_CHECKS, CIERRE, PREPARAR, REVISION_CHECKS } from "./protocolo";
+import { estadoBoulder, mismo } from "./estado";
+import { signo } from "./plan";
+import type { Boulder, Op, Sesion, Zona } from "./types";
 
-// Aplica cambios puntuales a una zona. Solo el jefe puede tocar la aprobación de la zona,
-// el OK de altura/exposición de un boulder y marcar reportes como resueltos.
+// Aplica cambios puntuales a una zona, con permisos, historial y tiempos.
 const SOLO_JEFE = (p: string[]) =>
-  p[0] === "jefe" || (p[0] === "boulders" && p[2] === "okJefe") || (p[0] === "reportes" && p[2] === "resuelto");
+  p[0] === "jefe" || (p[0] === "boulders" && (p[2] === "okJefe" || p[2] === "abridor")) || (p[0] === "reportes" && p[2] === "resuelto");
 
-const PERMITIDO = new Set(["abridor", "modalidad", "prep", "boulders", "cierre", "reportes", "jefe"]);
+const PERMITIDO = new Set(["abridor", "prep", "boulders", "cierre", "reportes", "jefe"]);
+const MAX_HIST = 400;
+const txt = (items: { k: string; t: string }[], k: string) => items.find((i) => i.k === k)?.t.replace(/\.$/, "") || k;
+const corto = (t: unknown) => { const x = String(t ?? ""); return x.length > 70 ? x.slice(0, 67) + "…" : x; };
+
+function describir(o: Op, antes: Zona): string {
+  const p = o.path;
+  const v = o.op === "set" ? o.value : undefined;
+  const b = p[0] === "boulders" ? antes.boulders?.[p[1]] : undefined;
+  const bn = b ? `Boulder ${b.n}` : "Boulder";
+  const marca = (x: unknown) => (x ? "marcó" : "desmarcó");
+  switch (p[0]) {
+    case "abridor": return v ? `Tomó la zona como abridor` : "Dejó la zona sin abridor";
+    case "prep": return `${marca(v)} en preparación: ${corto(txt(PREPARAR, p[1]))}`;
+    case "cierre": return `${marca(v)} en cierre: ${corto(txt(CIERRE, p[1]))}`;
+    case "jefe": return (v as Zona["jefe"])?.aprobado ? "Aprobó la zona para el público" : "Quitó la aprobación de la zona";
+    case "reportes":
+      if (p.length === 2) return o.op === "del" ? "Borró un reporte" : `Reportó: ${corto(String((v as { texto?: string })?.texto || ""))}`;
+      return v ? "Marcó un reporte como resuelto" : "Reabrió un reporte";
+    case "boulders": {
+      if (p.length === 2) {
+        if (o.op === "del") return `Borró el ${bn.toLowerCase()}`;
+        const nb = v as Boulder;
+        return `Agregó el boulder ${nb?.n}${nb?.color ? ` (${nb.color} ${signo(nb.nivel)})` : ""}`;
+      }
+      const f = p[2];
+      if (f === "color") return `${bn}: color ${v || "sin color"}`;
+      if (f === "nivel") return `${bn}: nivel ${signo(String(v)) || "sin nivel"}`;
+      if (f === "altura") return `${bn}: altura ${v || "—"} m`;
+      if (f === "expuesto") return `${bn}: ${v ? "marcó" : "quitó"} posición expuesta`;
+      if (f === "okJefe") return `${bn}: ${v ? "OK" : "quitó el OK"} del jefe por altura o exposición`;
+      if (f === "revisor") return v ? `${bn}: tomó la revisión` : `${bn}: dejó la revisión`;
+      if (f === "abridorChecks" && !p[3]) return `${bn}: actualizó los checks del abridor`;
+      if (f === "revChecks" && !p[3]) return `${bn}: actualizó la revisión`;
+      if (f === "abridorChecks") return `${bn}: ${marca(v)} ${corto(txt(ABRIDOR_CHECKS, p[3]))}`;
+      if (f === "revChecks") return `${bn}: revisión ${marca(v)} ${corto(txt(REVISION_CHECKS, p[3]))}`;
+      if (f === "linea") return `${bn}: ubicación «${corto(String(v || ""))}»`;
+      if (f === "obs") return `${bn}: observaciones «${corto(String(v || ""))}»`;
+      if (f === "foto") return `${bn}: ${v ? "subió una foto" : "quitó la foto"}`;
+      return `${bn}: cambió ${f}`;
+    }
+  }
+  return "Cambio";
+}
+
+const todos = (items: { k: string }[], f?: Record<string, boolean>) => items.every((i) => f?.[i.k]);
 
 export function aplicar(z: Zona, ops: Op[], s: Sesion): Zona {
-  const out = structuredClone(z) as unknown as Record<string, unknown>;
+  const antes = z;
+  const out = structuredClone(z) as Zona;
+  const jefe = s.r === "jefe";
+  const ahora = new Date().toISOString();
+  const eventos: string[] = [];
   for (const o of ops) {
     const p = o.path;
     if (!Array.isArray(p) || !p.length || p.length > 5 || !PERMITIDO.has(p[0])) throw new Error("Cambio no permitido.");
     if (p.some((k) => typeof k !== "string" || k === "__proto__" || k === "constructor" || k === "prototype" || k.length > 60))
       throw new Error("Cambio no permitido.");
-    if (SOLO_JEFE(p) && s.r !== "jefe") throw new Error("Esto lo aprueba el jefe de abridores.");
-    let cur = out as Record<string, unknown>;
+    if (SOLO_JEFE(p) && !jefe) throw new Error("Esto lo aprueba el jefe de abridores.");
+    const v = o.op === "set" ? o.value : undefined;
+    if (typeof v === "string" && v.length > 2000) throw new Error("Texto demasiado largo.");
+
+    // Reglas de identidad: nadie firma por otro
+    if (p[0] === "abridor" && !jefe && v && !mismo(String(v), s.name)) throw new Error("Solo puedes ponerte tú como abridor de la zona.");
+    if (p[0] === "boulders") {
+      const b = out.boulders?.[p[1]];
+      if (p.length === 2 && o.op === "del") {
+        if (!b) continue;
+        if (!jefe && !mismo(b.abridor, s.name) && !mismo(out.abridor, s.name))
+          throw new Error("Solo quien abrió el boulder, el abridor de la zona o el jefe pueden borrarlo.");
+      }
+      if (p.length === 2 && o.op === "set") {
+        const nb = v as Boulder;
+        if (!nb || typeof nb !== "object") throw new Error("Boulder inválido.");
+        // un boulder nuevo nace sin revisión y a nombre de quien lo crea
+        (o as { value: unknown }).value = { ...nb, abridor: jefe && nb.abridor ? nb.abridor : out.abridor || s.name, revisor: "", revChecks: {}, okJefe: false, t: {} };
+      }
+      if (p.length >= 3 && !b) throw new Error("Ese boulder ya no existe.");
+      if (b && p[2] === "revisor") {
+        if (v) {
+          if (!mismo(String(v), s.name)) throw new Error("El revisor eres tú: usa «Reviso yo».");
+          if (mismo(b.abridor, s.name)) throw new Error("No puedes revisar un boulder que abriste tú.");
+          (o as { value: unknown }).value = s.name;
+        } else if (!jefe && !mismo(b.revisor, s.name)) throw new Error("Solo el revisor o el jefe pueden soltar la revisión.");
+      }
+      if (b && p[2] === "revChecks" && !jefe && !mismo(b.revisor, s.name))
+        throw new Error("Solo el revisor de este boulder marca la revisión.");
+      if (b && p[2] === "abridorChecks" && !jefe && mismo(b.revisor, s.name) && !mismo(b.abridor, s.name))
+        throw new Error("Los checks del abridor los marca quien abrió el boulder.");
+    }
+
+    let cur = out as unknown as Record<string, unknown>;
     for (let i = 0; i < p.length - 1; i++) {
       if (typeof cur[p[i]] !== "object" || cur[p[i]] === null) cur[p[i]] = {};
       cur = cur[p[i]] as Record<string, unknown>;
     }
     const last = p[p.length - 1];
     if (o.op === "del") delete cur[last];
-    else {
-      const v = o.value;
-      if (typeof v === "string" && v.length > 2000) throw new Error("Texto demasiado largo.");
-      cur[last] = v;
-    }
+    else cur[last] = o.value;
+    eventos.push(describir(o, antes));
   }
-  // Si cambia el color, la altura o la exposición de un boulder ya revisado, la revisión se reinicia.
+
+  // Si cambia el color, nivel, altura o exposición de un boulder ya revisado, la revisión se reinicia.
   const INVALIDA = new Set(["color", "nivel", "altura", "expuesto"]);
-  const bs = out.boulders as Record<string, Record<string, unknown>> | undefined;
   for (const o of ops) {
     const p = o.path;
-    if (p[0] === "boulders" && p.length === 3 && INVALIDA.has(p[2]) && bs?.[p[1]]) {
-      bs[p[1]].revChecks = {};
-      bs[p[1]].okJefe = false;
+    const b = out.boulders?.[p[1]];
+    if (p[0] === "boulders" && p.length === 3 && INVALIDA.has(p[2]) && b && Object.values(b.revChecks || {}).some(Boolean)) {
+      b.revChecks = {};
+      b.okJefe = false;
+      eventos.push(`Boulder ${b.n}: la revisión se reinició por el cambio`);
     }
   }
-  // Si algo cambia en una zona ya aprobada (que no sea la aprobación misma), vuelve a revisión.
+
+  // Tiempos de cada boulder
+  for (const b of Object.values(out.boulders || {})) {
+    b.t = b.t || {};
+    const term = todos(ABRIDOR_CHECKS, b.abridorChecks);
+    const rev = Boolean(b.revisor) && todos(REVISION_CHECKS, b.revChecks);
+    const apr = estadoBoulder(b) === "Aprobado";
+    if (term && !b.t.terminado) b.t.terminado = ahora; else if (!term) delete b.t.terminado;
+    if (rev && !b.t.revisado) b.t.revisado = ahora; else if (!rev) delete b.t.revisado;
+    if (apr && !b.t.aprobado) b.t.aprobado = ahora; else if (!apr) delete b.t.aprobado;
+  }
+  const prepOk = todos(PREPARAR, out.prep);
+  if (prepOk && !out.prepAt) out.prepAt = ahora; else if (!prepOk) delete out.prepAt;
+
+  // Si algo cambia en una zona ya aprobada (que no sea la aprobación ni reportes), vuelve a revisión.
   const tocaOtra = ops.some((o) => o.path[0] !== "jefe" && o.path[0] !== "reportes");
-  const jefe = out.jefe as Zona["jefe"];
-  if (tocaOtra && jefe?.aprobado) out.jefe = { aprobado: false, por: "", at: "" };
-  out.updatedAt = new Date().toISOString();
-  return out as unknown as Zona;
+  if (tocaOtra && out.jefe?.aprobado) {
+    out.jefe = { aprobado: false, por: "", at: "" };
+    eventos.push("La zona volvió a quedar pendiente de aprobación");
+  }
+
+  // Historial (lo más nuevo al final), sin repetir el mismo texto seguido por la misma persona en menos de 1 minuto
+  const h = out.historial || [];
+  for (const e of eventos) {
+    const prev = h[h.length - 1];
+    if (prev && prev.who === s.name && prev.txt === e && Date.parse(ahora) - Date.parse(prev.at) < 60000) continue;
+    h.push({ at: ahora, who: s.name, txt: e });
+  }
+  out.historial = h.slice(-MAX_HIST);
+  out.updatedAt = ahora;
+  return out;
 }

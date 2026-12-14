@@ -3,7 +3,10 @@ import { COOKIE, verificar } from "./lib/auth";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/login") || pathname.startsWith("/api/login")) return NextResponse.next();
+  const publico =
+    pathname.startsWith("/login") || pathname.startsWith("/api/login") || pathname.startsWith("/v/") ||
+    pathname.startsWith("/api/voto") || (pathname.startsWith("/api/foto") && req.method === "GET");
+  if (publico) return NextResponse.next();
   const s = await verificar(req.cookies.get(COOKIE)?.value);
   if (s) return NextResponse.next();
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Sesión vencida" }, { status: 401 });

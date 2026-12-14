@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { api, fechaLarga, hoy } from "@/lib/cliente";
+import { useCambios } from "@/lib/sync";
 import { COLORES, META, MEZCLA_BASE, ZONAS, type Modalidad } from "@/lib/protocolo";
 import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
-import { colorDe, estadoBoulder, necesitaJefe, ordenBoulders, resumenZona, tonoEstado } from "@/lib/estado";
+import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { zonaVacia, type Apertura, type Sesion, type Zona } from "@/lib/types";
 
-type Datos = { sesion: Sesion | null; aperturas: Apertura[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null };
+type Datos = { sesion: Sesion | null; aperturas: Apertura[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
 
 export default function Panel() {
   const [d, setD] = useState<Datos | null>(null);
@@ -29,7 +30,7 @@ export default function Panel() {
     } catch (e) { setErr((e as Error).message); }
   }, [id]);
 
-  useEffect(() => { cargar(); const t = setInterval(cargar, 10000); return () => clearInterval(t); }, [cargar]);
+  useCambios(id ?? d?.id ?? null, cargar);
 
   const res = useMemo(() => {
     if (!d?.id) return [];
@@ -90,6 +91,7 @@ export default function Panel() {
                 {d.aperturas.map((a) => <option key={a.id} value={a.id}>{a.fecha}{a.nombre ? ` · ${a.nombre}` : ""}</option>)}
               </select>
             )}
+            {d?.id && <a className="btn" href={`/api/export?id=${encodeURIComponent(d.id)}`}>Descargar registro (CSV)</a>}
             {jefe && <button className="btn" onClick={() => setNueva((v) => !v)}>Nueva apertura</button>}
           </div>
         </div>
@@ -135,6 +137,7 @@ export default function Panel() {
                     })}
                   </div>
                   <div className="small mut">{r.bs.length}/{totalZona(d.plan, z.n)} boulders · {r.aprobados} aprobados{r.reportes ? ` · ${r.reportes} reporte${r.reportes > 1 ? "s" : ""}` : ""}</div>
+                  {(() => { const rt = ritmo(zona, totalZona(d.plan, z.n)); return rt ? <div className="small mut">~{rt.min} min por boulder{rt.fin ? ` · termina ~${rt.fin.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}` : ""}</div> : null; })()}
                 </Link>
               ))}
             </div>
@@ -249,6 +252,39 @@ export default function Panel() {
           </div>
         </section>
       )}
+
+      {d?.id && (() => {
+        const filas = res.flatMap(({ z, zona }) => ordenBoulders(zona).map(([bid, b]) => ({ z, b, v: votosDe(d.votos, z.n, bid) })))
+          .filter((x) => x.v.facil + x.v.justo + x.v.dificil > 0)
+          .sort((a, b) => (b.v.facil + b.v.justo + b.v.dificil) - (a.v.facil + a.v.justo + a.v.dificil));
+        if (!filas.length) return null;
+        return (
+          <section className="band">
+            <div className="in">
+              <h2>Lo que dicen los escaladores</h2>
+              <p className="lead" style={{ marginTop: 0 }}>Votos desde el QR de cada chapa: ¿fácil, justo o difícil para su color? Con 3 votos o más se marca si conviene revisar el nivel.</p>
+              <div className="scroll">
+                <table className="tabla">
+                  <thead><tr><th>Boulder</th><th>Color</th><th>Fácil</th><th>Justo</th><th>Difícil</th><th>Lectura</th></tr></thead>
+                  <tbody>
+                    {filas.slice(0, 40).map(({ z, b, v }) => {
+                      const c = colorDe(b.color);
+                      return (
+                        <tr key={`${z.n}-${b.n}`}>
+                          <td><b>{codigo(z.n, b.n)}</b> <span className="mut small">{b.abridor}</span></td>
+                          <td>{c ? <span className="chipt" style={{ background: c.hex, color: c.ink }}>{c.c} {b.nivel === "+" ? "+" : b.nivel === "-" ? "−" : ""}</span> : "—"}</td>
+                          <td>{v.facil}</td><td>{v.justo}</td><td>{v.dificil}</td>
+                          <td className="small">{lecturaVotos(v) || <span className="mut">—</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {d?.id && (
         <section className="band">

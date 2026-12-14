@@ -1,0 +1,13 @@
+.etiquetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;padding:0 max(5vw,16px) 40px;max-width:1240px;margin:0 auto}
+.etq{background:#fff;color:#2a272b;border:3px solid;border-radius:12px;overflow:hidden;break-inside:avoid;color-scheme:light;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.etq .banda{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:15px}
+.etq .banda b{font-size:18px}
+.etq .qr{padding:10px 18px 4px}
+.etq .qr svg{display:block;width:100%;height:auto}
+.etq .pie{text-align:center;font-size:12px;padding:0 6px 8px}
+@media print{
+  @page{size:A4;margin:10mm}
+  html,body{background:#fff!important}
+  .etiquetas{grid-template-columns:repeat(4,1fr);gap:5mm;padding:0;max-width:none}
+  .etq{border-width:2px}
+}

@@ -9,6 +9,8 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
   const links = [
     ["/", "Zonas"],
     ["/guia", "Guía"],
+    ["/chapas", "Chapas QR"],
+    ["/equipo", "Equipo"],
     ["/imprimir", "Imprimir"],
   ];
   return (
@@ -16,7 +18,7 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
       <Link href={`/${q}`} className="marca">GRAVITY</Link>
       <div className="links">
         {links.map(([h, t]) => (
-          <Link key={h} href={h === "/" ? `/${q}` : h} className={p === h ? "on" : ""}>{t}</Link>
+          <Link key={h} href={h === "/" || h === "/chapas" ? `${h}${q}` : h} className={p === h ? "on" : ""}>{t}</Link>
         ))}
       </div>
       {s && (

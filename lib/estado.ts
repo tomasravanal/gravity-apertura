@@ -72,3 +72,28 @@ export const tonoEstado: Record<string, string> = {
   Cierre: "azul", "Por aprobar": "rojo", Lista: "verde",
   "Por revisar": "morado", "Falta jefe": "rojo", Bloqueado: "rojo", Aprobado: "verde",
 };
+
+export const codigo = (zona: number | string, n: number) => `Z${zona}-${String(n).padStart(2, "0")}`;
+
+// Ritmo de la zona: minutos promedio por boulder aprobado desde que terminó la preparación
+export function ritmo(z: Zona, meta: number) {
+  const ap = Object.values(z.boulders || {}).map((b) => b.t?.aprobado).filter(Boolean).map((t) => Date.parse(t!)).sort((a, b) => a - b);
+  if (!z.prepAt || !ap.length) return null;
+  const ini = Date.parse(z.prepAt);
+  const min = (ap[ap.length - 1] - ini) / 60000 / ap.length;
+  const faltan = Math.max(0, meta - ap.length);
+  return { min: Math.max(1, Math.round(min)), fin: faltan ? new Date(Date.now() + faltan * min * 60000) : null };
+}
+
+export type Votos = { facil: number; justo: number; dificil: number };
+export function votosDe(todos: Record<string, number> | undefined, zona: number | string, bid: string): Votos {
+  const g = (k: string) => todos?.[`${zona}:${bid}:${k}`] || 0;
+  return { facil: g("facil"), justo: g("justo"), dificil: g("dificil") };
+}
+export function lecturaVotos(v: Votos) {
+  const t = v.facil + v.justo + v.dificil;
+  if (t < 3) return null;
+  if (v.facil / t > 0.5) return "Los escaladores lo sienten fácil para su nivel";
+  if (v.dificil / t > 0.5) return "Los escaladores lo sienten difícil para su nivel";
+  return null;
+}

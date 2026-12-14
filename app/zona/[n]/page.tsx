@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { Campo } from "@/components/Campo";
 import { api, fechaLarga } from "@/lib/cliente";
+import { comprimir, useCambios } from "@/lib/sync";
 import {
   ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, ZONAS, altLabel,
 } from "@/lib/protocolo";
-import { alturaInfo, colorDe, estadoBoulder, mismo, necesitaJefe, ordenBoulders, resumenZona, tonoEstado } from "@/lib/estado";
+import { alturaInfo, codigo, colorDe, estadoBoulder, lecturaVotos, mismo, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { cobertura, nombreSlot, signo, slotsZona, type Plan } from "@/lib/plan";
 import { zonaVacia, type Apertura, type Boulder, type Op, type Sesion, type Zona } from "@/lib/types";
 
@@ -40,22 +41,47 @@ export default function ZonaPage() {
   const [ap, setAp] = useState<Apertura | null>(null);
   const [z, setZ] = useState<Zona | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [votos, setVotos] = useState<Record<string, number>>({});
+  const [pendientes, setPendientes] = useState(0);
+  const [sinRed, setSinRed] = useState(false);
+  const servidor = useRef<Zona | null>(null);
+  const cola = useRef<Op[][]>([]);
+  const enviando = useRef(false);
   const [toast, setToast] = useState("");
   const [rep, setRep] = useState("");
-  const pend = useRef(0);
 
   useEffect(() => { setId(new URLSearchParams(location.search).get("id")); }, []);
 
+  const claveCola = id ? `ga-cola:${id}:${n}` : "";
+  const guardarCola = () => {
+    setPendientes(cola.current.length);
+    try { if (claveCola) localStorage.setItem(claveCola, JSON.stringify(cola.current)); } catch { /* sin almacenamiento */ }
+  };
+  // lo que se ve = lo del servidor + los cambios que aún no se envían
+  const pintar = () => setZ(servidor.current ? cola.current.reduce((acc, ops) => local(acc, ops), servidor.current) : null);
+
   const cargar = useCallback(async () => {
-    if (!id || pend.current) return;
+    if (!id) return;
     try {
-      const j = await api<{ sesion: Sesion; apertura: Apertura; zona: Zona; plan: Plan }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
-      if (pend.current) return;
-      setS(j.sesion); setAp(j.apertura); setZ(j.zona); setPlan(j.plan);
+      const j = await api<{ sesion: Sesion; apertura: Apertura; zona: Zona; plan: Plan; votos: Record<string, number> }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
+      setS(j.sesion); setAp(j.apertura); setPlan(j.plan); setVotos(j.votos || {});
+      servidor.current = j.zona;
+      pintar();
     } catch (e) { setToast((e as Error).message); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, n]);
 
-  useEffect(() => { cargar(); const t = setInterval(cargar, 8000); return () => clearInterval(t); }, [cargar]);
+  useCambios(id, cargar);
+  useEffect(() => {
+    if (!claveCola) return;
+    try { cola.current = JSON.parse(localStorage.getItem(claveCola) || "[]"); } catch { cola.current = []; }
+    setPendientes(cola.current.length);
+    if (cola.current.length) enviar();
+    const t = setInterval(() => { if (cola.current.length) enviar(); }, 5000);
+    window.addEventListener("online", enviar);
+    return () => { clearInterval(t); window.removeEventListener("online", enviar); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveCola]);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 3500); return () => clearTimeout(t); }, [toast]);
   useEffect(() => {
     if (!z || !location.hash) return;
@@ -63,19 +89,41 @@ export default function ZonaPage() {
     if (el && !el.dataset.visto) { el.dataset.visto = "1"; el.scrollIntoView({ block: "start" }); }
   }, [z]);
 
-  async function guardar(ops: Op[]) {
-    if (!id || !z) return;
-    setZ((cur) => (cur ? local(cur, ops) : cur));
-    pend.current++;
+  // Envía los cambios en orden. Sin señal, quedan guardados en el teléfono y se reintentan solos.
+  async function enviar() {
+    if (enviando.current || !id) return;
+    enviando.current = true;
     try {
-      const j = await api<{ zona: Zona }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`, { method: "PATCH", body: JSON.stringify({ ops }) });
-      pend.current--;
-      if (!pend.current) setZ(j.zona);
-    } catch (e) {
-      pend.current--;
-      setToast((e as Error).message);
-      cargar();
+      while (cola.current.length) {
+        let r: Response;
+        try {
+          r = await fetch(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ops: cola.current[0] }),
+          });
+        } catch {
+          setSinRed(true);
+          break;
+        }
+        setSinRed(false);
+        if (r.status === 401) { location.href = "/login"; return; }
+        const j = await r.json().catch(() => ({}));
+        cola.current.shift();
+        guardarCola();
+        if (r.ok && j.zona) servidor.current = j.zona;
+        else setToast(j.error || "No se pudo guardar.");
+        pintar();
+      }
+    } finally {
+      enviando.current = false;
     }
+  }
+
+  function guardar(ops: Op[]) {
+    if (!id || !z) return;
+    cola.current.push(ops);
+    guardarCola();
+    pintar();
+    enviar();
   }
   const set = (path: string[], value: unknown) => guardar([{ op: "set", path, value }]);
 
@@ -115,11 +163,19 @@ export default function ZonaPage() {
             <span className={`pill ${tonoEstado[r.estado]}`} style={{ fontSize: 16 }}>{r.estado} · {Math.round(r.progreso * 100)}%</span>
           </div>
           <p className="lead">{ap ? `Apertura del ${fechaLarga(ap.fecha)}${ap.nombre ? ` · ${ap.nombre}` : ""}.` : ""} {modalidad}: {meta} boulders en esta zona, nunca por sobre la seguridad ni la calidad.</p>
+          {(pendientes > 0 || sinRed) && (
+            <div className={`aviso ${sinRed ? "mal" : "jefe"}`} role="status">
+              {sinRed ? `Sin conexión: ${pendientes} cambio${pendientes === 1 ? "" : "s"} guardado${pendientes === 1 ? "" : "s"} en este teléfono. Se envían solos al volver la señal.` : `Guardando ${pendientes} cambio${pendientes === 1 ? "" : "s"}…`}
+            </div>
+          )}
+          {(() => { const rt = ritmo(z, meta); return rt ? <p className="small mut" style={{ margin: "6px 0 0" }}>Ritmo: ~{rt.min} min por boulder aprobado{rt.fin ? ` · a este ritmo termina cerca de las ${rt.fin.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}` : " · meta cumplida"}.</p> : null; })()}
           <div className="meta">
             <div>
               <label className="l" htmlFor="ab">Abridor responsable</label>
               <div className="fila" style={{ flexWrap: "nowrap" }}>
-                <Campo id="ab" value={z.abridor} placeholder="Nombre" onSave={(v) => set(["abridor"], v.trim())} />
+                {jefe
+                  ? <Campo id="ab" value={z.abridor} placeholder="Nombre" onSave={(v) => set(["abridor"], v.trim())} />
+                  : <div id="ab" style={{ fontSize: 18, fontWeight: 600, paddingTop: 8, flex: 1 }}>{z.abridor || <span className="mut">Sin abridor</span>}</div>}
                 {!soyAbridor && <button className="btn chico" onClick={() => set(["abridor"], yo)}>Soy yo</button>}
               </div>
             </div>
@@ -173,7 +229,8 @@ export default function ZonaPage() {
             </p>
             {!r.prepOk && <div className="aviso mal">Termina la preparación de la zona antes de instalar.</div>}
             {bs.map(([bid, b]) => (
-              <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe}
+              <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} ap={id!} zona={n} votos={votosDe(votos, n, bid)}
+                avisar={setToast} recargar={cargar}
                 set={(p, v) => set(["boulders", bid, ...p], v)}
                 del={() => { if (window.confirm?.(`¿Borrar el boulder ${b.n}?`) !== false) guardar([{ op: "del", path: ["boulders", bid] }]); }}
               />
@@ -217,6 +274,16 @@ export default function ZonaPage() {
             </form>
           </section>
 
+          <details className="sec" id="historial">
+            <summary><b>Historial de la zona</b> <span className="mut small">· quién hizo qué y a qué hora</span></summary>
+            <ol className="hist">
+              {[...(z.historial || [])].reverse().slice(0, 150).map((e, i) => (
+                <li key={i}><time>{new Date(e.at).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}</time> <b>{e.who}</b> {e.txt}</li>
+              ))}
+              {!z.historial?.length && <li className="mut">Sin cambios todavía.</li>}
+            </ol>
+          </details>
+
           {/* 6 Aprobación */}
           <section className="sec" id="aprobacion" style={{ background: z.jefe.aprobado ? "#8BCB4C33" : undefined }}>
             <header><span className="num" style={{ background: PH[5] }}>6</span><h3>Aprobación del jefe de abridores</h3></header>
@@ -255,10 +322,26 @@ function Req({ ok, t }: { ok: boolean; t: string }) {
   return <li style={{ color: ok ? undefined : "var(--rojo)" }}>{ok ? "✓ " : "✗ "}{t}</li>;
 }
 
-function BoulderCard({ bid, b, yo, jefe, set, del }: {
+function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, avisar, recargar }: {
   bid: string; b: Boulder; yo: string; jefe: boolean;
   set: (p: string[], v: unknown) => void; del: () => void;
+  ap: string; zona: number; votos: { facil: number; justo: number; dificil: number };
+  avisar: (t: string) => void; recargar: () => void;
 }) {
+  const [subiendo, setSubiendo] = useState(false);
+  const fotoUrl = b.foto ? `/api/foto?id=${encodeURIComponent(ap)}&n=${zona}&b=${bid}&v=${b.foto}` : "";
+  const totalVotos = votos.facil + votos.justo + votos.dificil;
+  const lectura = lecturaVotos(votos);
+  async function subir(f?: File | null) {
+    if (!f) return;
+    setSubiendo(true);
+    try {
+      const data = await comprimir(f);
+      await api(`/api/foto?id=${encodeURIComponent(ap)}&n=${zona}&b=${bid}`, { method: "POST", body: JSON.stringify({ data }) });
+      recargar();
+    } catch (e) { avisar((e as Error).message || "No se pudo subir la foto."); }
+    setSubiendo(false);
+  }
   const e = estadoBoulder(b);
   const h = alturaInfo(b);
   const c = colorDe(b.color);
@@ -271,6 +354,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del }: {
       onToggle={(ev) => setAbierto((ev.currentTarget as HTMLDetailsElement).open)}>
       <summary>
         <b>Boulder {b.n}</b>
+        <span className="mut small" title="Código para la chapa y los reportes">{codigo(zona, b.n)}</span>
         {c && <span className="pill" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(b.nivel)} · {b.nivel === "-" ? c.menos : b.nivel === "+" ? c.mas : c.v}</span>}
         <span className={`pill ${tonoEstado[e]}`}>{e === "Aprobado" ? "Aprobado" : e === "Abriendo" ? "No habilitado · abriendo" : e === "Por revisar" ? "No habilitado · por revisar" : e === "Falta jefe" ? "No habilitado · falta OK del jefe" : "Bloqueado"}</span>
         {b.linea && !abierto && <span className="mut small">{b.linea}</span>}
@@ -326,13 +410,15 @@ function BoulderCard({ bid, b, yo, jefe, set, del }: {
 
         <div className="col">
           <h4>Revisión cruzada</h4>
-          <div className="fila" style={{ flexWrap: "nowrap" }}>
-            <Campo value={b.revisor} placeholder="Revisor (otro abridor)" onSave={(v) => set(["revisor"], v.trim())} />
-            {puedoRevisar && !mismo(b.revisor, yo) && <button className="btn chico" onClick={() => set(["revisor"], yo)}>Reviso yo</button>}
+          <div className="fila" style={{ minHeight: 44 }}>
+            {b.revisor ? <span>Revisa <b>{b.revisor}</b></span> : <span className="mut">Sin revisor todavía</span>}
+            {!b.revisor && puedoRevisar && abridorOk && <button className="btn chico pri" onClick={() => set(["revisor"], yo)}>Reviso yo</button>}
+            {b.revisor && (mismo(b.revisor, yo) || jefe) && <button className="btn chico" onClick={() => set(["revisor"], "")}>Soltar revisión</button>}
           </div>
+          {!b.revisor && !puedoRevisar && <p className="small mut" style={{ margin: "4px 0 0" }}>Lo revisa otro abridor desde su teléfono.</p>}
           {revMismo && <div className="aviso mal">El revisor tiene que ser otro abridor.</div>}
           {REVISION_CHECKS.map((i) => {
-            const dis = !abridorOk || !b.revisor.trim() || revMismo;
+            const dis = !abridorOk || !b.revisor.trim() || revMismo || (!jefe && !mismo(b.revisor, yo));
             return (
               <label key={i.k} className={`it ${b.revChecks?.[i.k] ? "done" : ""}`}>
                 <input type="checkbox" disabled={dis} checked={!!b.revChecks?.[i.k]} onChange={(ev) => set(["revChecks", i.k], ev.target.checked)} />
@@ -342,6 +428,35 @@ function BoulderCard({ bid, b, yo, jefe, set, del }: {
           })}
           <label className="l" htmlFor={`ob-${bid}`} style={{ marginTop: 8 }}>Observaciones o correcciones</label>
           <Campo id={`ob-${bid}`} multiline value={b.obs} placeholder="Si hay un defecto: se corrige y se vuelve a revisar" onSave={(v) => set(["obs"], v)} />
+        </div>
+      </div>
+      <div className="grid" style={{ marginTop: 12 }}>
+        <div className="col">
+          <h4>Foto</h4>
+          {fotoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={fotoUrl} alt={`Foto del boulder ${b.n}`} className="foto" loading="lazy" />
+          ) : <p className="small mut" style={{ margin: "2px 0 6px" }}>Para el registro, el mantenimiento y redes.</p>}
+          <div className="fila">
+            <label className="btn chico" style={{ cursor: "pointer" }}>
+              {subiendo ? "Subiendo…" : fotoUrl ? "Cambiar foto" : "Sacar foto"}
+              <input type="file" accept="image/*" capture="environment" hidden disabled={subiendo} onChange={(e) => subir(e.target.files?.[0])} />
+            </label>
+            {fotoUrl && <button className="btn chico" onClick={async () => { try { await api(`/api/foto?id=${encodeURIComponent(ap)}&n=${zona}&b=${bid}`, { method: "DELETE" }); recargar(); } catch (e) { avisar((e as Error).message); } }}>Quitar</button>}
+          </div>
+        </div>
+        <div className="col">
+          <h4>Lo que dicen los escaladores</h4>
+          {totalVotos ? (
+            <>
+              <div className="votos">
+                {([["facil", "Fácil", "#8BCB4C"], ["justo", "Justo", "#375B9A"], ["dificil", "Difícil", "#DD4236"]] as const).map(([k, t, c]) => (
+                  <div key={k}><span>{t}</span><i style={{ width: `${(votos[k] / totalVotos) * 100}%`, background: c }} /><b>{votos[k]}</b></div>
+                ))}
+              </div>
+              {lectura && <div className="aviso jefe">{lectura}. Revisa si corresponde cambiar el nivel o el color.</div>}
+            </>
+          ) : <p className="small mut" style={{ margin: "2px 0" }}>Aún sin votos. Imprime la chapa con QR desde «Chapas QR».</p>}
         </div>
       </div>
       <div className="fila" style={{ justifyContent: "flex-end", marginTop: 10 }}>

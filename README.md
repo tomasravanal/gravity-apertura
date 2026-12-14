@@ -13,6 +13,12 @@ Plataforma web para seguir el protocolo de apertura de boulders **por zona** en 
   5. Reportes de daños y riesgos
   6. Aprobación del jefe: solo con todo lo anterior completo
 - **Reparto por zona** (en el panel): tabla de color y nivel (− y +) por zona. Al crear la apertura se elige la modalidad (Liga 64 o Boulder Beats 80 boulders) y la app reparte una mezcla base alternando niveles entre zonas. El jefe cambia cualquier número de la tabla o define la mezcla y vuelve a repartir. Cada abridor ve en su tarjeta lo que le toca abrir.
+- **Chapas QR** (`/chapas`): una etiqueta por boulder con su código (por ejemplo Z3-05) y un QR. El escalador lo escanea y vota si le pareció fácil, justo o difícil para su color, sin cuenta. Los votos se ven en la tarjeta de la zona, en el panel y en el CSV.
+- **Equipo** (`/equipo`): lo que abrió y revisó cada abridor y cómo lo votaron los escaladores. El jefe carga aquí la lista de abridores.
+- **Fotos**: cada boulder puede llevar una foto, que se comprime en el teléfono antes de subirla.
+- **Historial**: cada zona guarda quién hizo qué y a qué hora.
+- **Registro en CSV**: botón «Descargar registro» en el panel, para Excel o Google Sheets.
+- **Sin señal**: los cambios quedan guardados en el teléfono y se envían solos cuando vuelve la conexión.
 - **Guía de criterios** (`/guia`): colores, grados V, alturas, caídas, Liga y Boulder Beats, colores que no van juntos.
 - **Tarjetas imprimibles** (`/imprimir`): una tarjeta A4 doble faz por zona, de respaldo en papel.
 
@@ -25,6 +31,14 @@ Todo se guarda online y se actualiza solo cada pocos segundos, así el jefe ve e
 - Si se cambia el color, la altura o la exposición de un boulder ya revisado, la revisión se reinicia.
 - Si se cambia algo en una zona ya aprobada, la zona vuelve a quedar pendiente.
 - Solo el jefe crea aperturas, aprueba zonas y marca reportes como resueltos.
+- El revisor siempre es la persona con la sesión abierta («Reviso yo»): nadie puede firmar por otro. Solo el revisor marca la revisión.
+- Solo quien abrió el boulder, el abridor de la zona o el jefe pueden borrarlo.
+- Después de 5 PIN incorrectos, se bloquea 10 minutos.
+- Si el jefe carga la lista del equipo, los abridores solo entran con un nombre de esa lista.
+- Cada apertura nueva rota el reparto entre zonas.
+
+### Consumo de la base de datos
+Los teléfonos preguntan cada 10 segundos si hubo cambios (1 operación) y solo vuelven a leer todo cuando algo cambió. Con la pantalla bloqueada o en otra pestaña no consultan nada. Así una apertura completa cabe holgada en el plan gratis de Upstash.
 
 ## Acceso
 Se entra con nombre y PIN. Hay dos PIN: uno para abridores y otro para el jefe de abridores. El nombre que escribe cada uno es el que queda en los registros.

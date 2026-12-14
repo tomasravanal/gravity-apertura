@@ -14,7 +14,11 @@ export type Boulder = {
   okJefe: boolean;
   obs: string;
   createdAt: string;
+  foto?: string; // marca de tiempo de la última foto
+  t?: { terminado?: string; revisado?: string; aprobado?: string };
 };
+
+export type Evento = { at: string; who: string; txt: string };
 
 export type Reporte = { texto: string; autor: string; at: string; resuelto: boolean };
 
@@ -26,6 +30,8 @@ export type Zona = {
   cierre: Flags;
   reportes: Record<string, Reporte>;
   jefe: { aprobado: boolean; por: string; at: string };
+  historial?: Evento[];
+  prepAt?: string;
   updatedAt: string;
 };
 
@@ -45,5 +51,6 @@ export const zonaVacia = (): Zona => ({
   cierre: {},
   reportes: {},
   jefe: { aprobado: false, por: "", at: "" },
+  historial: [],
   updatedAt: "",
 });

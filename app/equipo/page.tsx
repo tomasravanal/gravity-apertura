@@ -1,0 +1,64 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Barra } from "@/components/Barra";
+import { api } from "@/lib/cliente";
+import type { Sesion } from "@/lib/types";
+
+type Fila = { nombre: string; boulders: number; porColor: Record<string, number>; aprobados: number; revisados: number; votos: { facil: number; justo: number; dificil: number } };
+type Datos = { sesion: Sesion; lista: string[]; aperturas: number; filas: Fila[] };
+
+export default function Equipo() {
+  const [d, setD] = useState<Datos | null>(null);
+  const [txt, setTxt] = useState("");
+  const [msg, setMsg] = useState("");
+  const cargar = async () => {
+    const j = await api<Datos>("/api/equipo");
+    setD(j); setTxt(j.lista.join("\n"));
+  };
+  useEffect(() => { cargar().catch((e) => setMsg(e.message)); }, []);
+  const jefe = d?.sesion?.r === "jefe";
+  return (
+    <>
+      <Barra s={d?.sesion} />
+      <header className="band">
+        <div className="in">
+          <h1>El <b>equipo</b></h1>
+          <p className="lead">Lo que abrió y revisó cada abridor en las últimas {d?.aperturas ?? "…"} aperturas, y cómo lo sintieron los escaladores. Sirve para rotar niveles y dar retroalimentación.</p>
+        </div>
+      </header>
+      <section className="band" style={{ paddingTop: 0 }}>
+        <div className="in">
+          <div className="scroll">
+            <table className="tabla">
+              <thead><tr><th>Abridor</th><th>Boulders</th><th>Aprobados</th><th>Revisó</th><th>Colores y niveles</th><th>Votos fácil / justo / difícil</th></tr></thead>
+              <tbody>
+                {d?.filas.map((f) => (
+                  <tr key={f.nombre}>
+                    <td><b>{f.nombre}</b></td><td>{f.boulders}</td><td>{f.aprobados}</td><td>{f.revisados}</td>
+                    <td className="small">{Object.entries(f.porColor).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(" · ") || <span className="mut">—</span>}</td>
+                    <td className="small">{f.votos.facil + f.votos.justo + f.votos.dificil ? `${f.votos.facil} / ${f.votos.justo} / ${f.votos.dificil}` : <span className="mut">—</span>}</td>
+                  </tr>
+                ))}
+                {d && !d.filas.length && <tr><td colSpan={6} className="mut">Aún no hay boulders registrados.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {jefe && (
+            <div className="sec">
+              <h3>Lista de abridores</h3>
+              <p className="small mut">Uno por línea. Si la lista tiene nombres, los abridores solo pueden entrar con un nombre de esta lista, así nadie firma con otro nombre. Déjala vacía para permitir cualquier nombre.</p>
+              <textarea rows={8} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={"Camila Rojas\nDiego Pérez"} aria-label="Lista de abridores" />
+              <div className="fila" style={{ marginTop: 10 }}>
+                <button className="btn pri" onClick={async () => {
+                  try { await api("/api/equipo", { method: "PUT", body: JSON.stringify({ lista: txt.split("\n") }) }); setMsg("Lista guardada."); cargar(); }
+                  catch (e) { setMsg((e as Error).message); }
+                }}>Guardar lista</button>
+                {msg && <span className="mut">{msg}</span>}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}

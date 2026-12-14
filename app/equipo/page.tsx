@@ -46,14 +46,14 @@ export default function Equipo() {
           </div>
           {jefe && (
             <div className="sec">
-              <h3>Lista de abridores</h3>
-              <p className="small mut">Uno por línea. Si la lista tiene nombres, los abridores solo pueden entrar con un nombre de esta lista, así nadie firma con otro nombre. Déjala vacía para permitir cualquier nombre.</p>
+              <h3>Plantel de abridores</h3>
+              <p className="small mut">Todas las personas que pueden abrir en Gravity, una por línea. En cada apertura eliges quiénes participan y en qué zona (en Zonas, al crearla o con «Equipo, editar o eliminar»). Si alguien deja el equipo, sácalo de aquí: su historial se mantiene. Con el plantel cargado, solo se puede entrar con un nombre de esta lista.</p>
               <textarea rows={8} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={"Camila Rojas\nDiego Pérez"} aria-label="Lista de abridores" />
               <div className="fila" style={{ marginTop: 10 }}>
                 <button className="btn pri" onClick={async () => {
-                  try { await api("/api/equipo", { method: "PUT", body: JSON.stringify({ lista: txt.split("\n") }) }); setMsg("Lista guardada."); cargar(); }
+                  try { await api("/api/equipo", { method: "PUT", body: JSON.stringify({ lista: txt.split("\n") }) }); setMsg("Plantel guardado."); cargar(); }
                   catch (e) { setMsg((e as Error).message); }
-                }}>Guardar lista</button>
+                }}>Guardar plantel</button>
                 {msg && <span className="mut">{msg}</span>}
               </div>
             </div>

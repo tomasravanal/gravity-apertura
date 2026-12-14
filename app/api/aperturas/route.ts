@@ -1,4 +1,4 @@
-import { K, del, get, hgetall, incr, mget, set } from "@/lib/store";
+import { K, del, get, hgetall, incr, mget, set, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { ZONAS } from "@/lib/protocolo";
 import { zonaVacia, type Apertura, type Borrada, type Zona } from "@/lib/types";
@@ -10,11 +10,13 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const s = await sesion();
   const pid = new URL(req.url).searchParams.get("id");
-  const [lista0, pap0] = await mget([K.aperturas, K.papelera]);
+  const [lista0, pap0, plan0] = await mget([K.aperturas, K.papelera, K.abridores]);
   const lista = (lista0 as Apertura[]) || [];
-  const papelera = s?.r === "jefe" ? (pap0 as Borrada[]) || [] : [];
+  const jefe = s?.r === "jefe";
+  const papelera = jefe ? (pap0 as Borrada[]) || [] : [];
+  const plantel = jefe ? (plan0 as string[]) || [] : [];
   const id = pid && lista.some((a) => a.id === pid) ? pid : lista[0]?.id;
-  if (!id) return json({ sesion: s, aperturas: lista, papelera, id: null, zonas: {}, plan: null, votos: {}, v: 0 });
+  if (!id) return json({ sesion: s, aperturas: lista, papelera, plantel, id: null, zonas: {}, plan: null, votos: {}, v: 0 });
   const [vals, votos] = await Promise.all([
     mget([K.plan(id), K.version(id), ...ZONAS.map((z) => K.zona(id, z.n))]),
     hgetall(K.votos(id)),
@@ -27,14 +29,14 @@ export async function GET(req: Request) {
       return [z.n, resto];
     })
   );
-  return json({ sesion: s, aperturas: lista, papelera, id, zonas, plan: (p as Plan) || planBase(ap?.modalidad || "Liga"), votos, v: Number(v || 0) });
+  return json({ sesion: s, aperturas: lista, papelera, plantel, id, zonas, plan: (p as Plan) || planBase(ap?.modalidad || "Liga"), votos, v: Number(v || 0) });
 }
 
 // POST: el jefe crea una apertura nueva
 export async function POST(req: Request) {
   const s = await sesion();
   if (s?.r !== "jefe") return json({ error: "Solo el jefe de abridores crea aperturas." }, 403);
-  const { fecha, nombre, modalidad: mod } = (await req.json().catch(() => ({}))) as { fecha?: string; nombre?: string; modalidad?: string };
+  const { fecha, nombre, modalidad: mod, zonas, apoyo } = (await req.json().catch(() => ({}))) as { fecha?: string; nombre?: string; modalidad?: string; zonas?: unknown; apoyo?: unknown };
   const modalidad = mod === "Boulder Beats" ? "Boulder Beats" : "Liga";
   if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ error: "Fecha inválida." }, 400);
   const [l0, p0] = await mget([K.aperturas, K.papelera]);
@@ -43,13 +45,37 @@ export async function POST(req: Request) {
   let id = fecha;
   let k = 2;
   while (usados.some((a) => a.id === id)) id = `${fecha}-${k++}`;
-  const ap: Apertura = { id, fecha, nombre: String(nombre || "").slice(0, 60), modalidad, createdAt: new Date().toISOString() };
+  const ap: Apertura = { id, fecha, nombre: String(nombre || "").slice(0, 60), modalidad, createdAt: new Date().toISOString(), ...limpiarEquipo(zonas, apoyo) };
   const nueva = ordenar([ap, ...lista]);
   // el giro rota el reparto en cada apertura nueva
   await set(K.plan(id), planBase(modalidad, undefined, lista.length));
   await set(K.aperturas, nueva);
+  await asignar(id, {}, ap.zonas || {});
   await incr(K.versionLista);
   return json({ ok: true, apertura: ap });
+}
+
+// Equipo de la apertura: un nombre por zona y la lista de apoyo
+function limpiarEquipo(zonas: unknown, apoyo: unknown) {
+  const nom = (x: unknown) => String(x ?? "").trim().slice(0, 40);
+  const z: Record<string, string> = {};
+  if (zonas && typeof zonas === "object")
+    for (const { n } of ZONAS) { const v = nom((zonas as Record<string, unknown>)[n]); if (v) z[n] = v; }
+  const asignados = new Set(Object.values(z).map((x) => x.toLowerCase()));
+  const a = Array.from(new Set((Array.isArray(apoyo) ? apoyo : []).map(nom).filter((x) => x && !asignados.has(x.toLowerCase())))).slice(0, 30);
+  return { zonas: z, apoyo: a };
+}
+
+// Pone en cada zona el abridor que eligió el jefe (solo las que cambiaron)
+async function asignar(id: string, antes: Record<string, string>, ahora: Record<string, string>) {
+  let cambio = false;
+  for (const { n } of ZONAS) {
+    const a = antes[n] || "", b = ahora[n] || "";
+    if (a === b) continue;
+    cambio = true;
+    await update<Zona>(K.zona(id, n), (cur) => ({ ...zonaVacia(), ...(cur || {}), abridor: b, updatedAt: new Date().toISOString() }));
+  }
+  if (cambio) await tocar(id);
 }
 
 const ordenar = (l: Apertura[]) => [...l].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : b.createdAt.localeCompare(a.createdAt)));
@@ -93,13 +119,19 @@ export async function DELETE(req: Request) {
 export async function PATCH(req: Request) {
   const s = await sesion();
   if (s?.r !== "jefe") return json({ error: "Solo el jefe de abridores puede hacer esto." }, 403);
-  const { accion, id, nombre } = (await req.json().catch(() => ({}))) as { accion?: string; id?: string; nombre?: string };
+  const { accion, id, nombre, zonas, apoyo } = (await req.json().catch(() => ({}))) as { accion?: string; id?: string; nombre?: string; zonas?: unknown; apoyo?: unknown };
   const [l0, p0] = await mget([K.aperturas, K.papelera]);
   const lista = (l0 as Apertura[]) || [];
   const pap = (p0 as Borrada[]) || [];
   if (accion === "nombre") {
     if (!lista.some((a) => a.id === id)) return json({ error: "Esa apertura no existe." }, 404);
     await set(K.aperturas, lista.map((a) => (a.id === id ? { ...a, nombre: String(nombre || "").slice(0, 60) } : a)));
+  } else if (accion === "equipo") {
+    const ap = lista.find((a) => a.id === id);
+    if (!ap) return json({ error: "Esa apertura no existe." }, 404);
+    const eq = limpiarEquipo(zonas, apoyo);
+    await set(K.aperturas, lista.map((a) => (a.id === id ? { ...a, ...eq } : a)));
+    await asignar(ap.id, ap.zonas || {}, eq.zonas);
   } else if (accion === "restaurar") {
     const b = pap.find((a) => a.id === id);
     if (!b) return json({ error: "Esa apertura ya no está en la papelera." }, 404);

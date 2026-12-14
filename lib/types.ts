@@ -36,7 +36,19 @@ export type Zona = {
 };
 
 export type Borrada = Apertura & { borradaAt: string; por: string; boulders: number };
-export type Apertura = { id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string };
+export type Apertura = {
+  id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string;
+  zonas?: Record<string, string>; // quién abre cada zona en esta apertura
+  apoyo?: string[]; // quienes participan sin zona propia (revisan, ayudan)
+};
+
+// Personas que participan en la apertura. Vacío = apertura antigua, sin restricción.
+export const participantes = (a?: Apertura | null) =>
+  Array.from(new Set([...Object.values(a?.zonas || {}), ...(a?.apoyo || [])].map((x) => x.trim()).filter(Boolean)));
+export const participa = (a: Apertura | null | undefined, nombre: string) => {
+  const p = participantes(a);
+  return !p.length || p.some((x) => x.toLowerCase() === nombre.trim().toLowerCase());
+};
 
 export type Op =
   | { op: "set"; path: string[]; value: unknown }

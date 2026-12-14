@@ -171,12 +171,12 @@ export default function ZonaPage() {
           {(() => { const rt = ritmo(z, meta); return rt ? <p className="small mut" style={{ margin: "6px 0 0" }}>Ritmo: ~{rt.min} min por boulder aprobado{rt.fin ? ` · a este ritmo termina cerca de las ${rt.fin.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}` : " · meta cumplida"}.</p> : null; })()}
           <div className="meta">
             <div>
-              <label className="l" htmlFor="ab">Abridor responsable</label>
+              <label className="l" htmlFor="ab">Abridor responsable{ap?.zonas?.[n] ? " · asignado por el jefe" : ""}</label>
               <div className="fila" style={{ flexWrap: "nowrap" }}>
                 {jefe
                   ? <Campo id="ab" value={z.abridor} placeholder="Nombre" onSave={(v) => set(["abridor"], v.trim())} />
                   : <div id="ab" style={{ fontSize: 18, fontWeight: 600, paddingTop: 8, flex: 1 }}>{z.abridor || <span className="mut">Sin abridor</span>}</div>}
-                {!soyAbridor && <button className="btn chico" onClick={() => set(["abridor"], yo)}>Soy yo</button>}
+                {!soyAbridor && !ap?.zonas?.[n] && <button className="btn chico" onClick={() => set(["abridor"], yo)}>Soy yo</button>}
               </div>
             </div>
             <div>

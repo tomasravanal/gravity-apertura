@@ -2,7 +2,7 @@ import { K, del, get, getRaw, setRaw, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { aplicar } from "@/lib/ops";
 import { ZONAS } from "@/lib/protocolo";
-import { zonaVacia, type Apertura, type Zona } from "@/lib/types";
+import { zonaVacia, participa, type Apertura, type Zona } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 const MAX = 400_000; // bytes en base64 (~300 KB de imagen)
@@ -35,7 +35,9 @@ export async function POST(req: Request) {
   if (!s) return json({ error: "Sesión vencida" }, 401);
   const { id, n, b } = params(req);
   if (!ok(n, b)) return json({ error: "Boulder inválido." }, 400);
-  if (!((await get<Apertura[]>(K.aperturas)) || []).some((a) => a.id === id)) return json({ error: "Apertura inexistente." }, 404);
+  const ap = ((await get<Apertura[]>(K.aperturas)) || []).find((a) => a.id === id);
+  if (!ap) return json({ error: "Apertura inexistente." }, 404);
+  if (s.r !== "jefe" && !participa(ap, s.name)) return json({ error: "No estás en el equipo de esta apertura." }, 403);
   const { data } = (await req.json().catch(() => ({}))) as { data?: string };
   const b64 = String(data || "").replace(/^data:image\/jpeg;base64,/, "");
   if (!b64 || b64.length > MAX || !/^[A-Za-z0-9+/=]+$/.test(b64)) return json({ error: "Foto inválida o muy pesada." }, 400);
@@ -54,6 +56,8 @@ export async function DELETE(req: Request) {
   if (!s) return json({ error: "Sesión vencida" }, 401);
   const { id, n, b } = params(req);
   if (!ok(n, b)) return json({ error: "Boulder inválido." }, 400);
+  const ap = ((await get<Apertura[]>(K.aperturas)) || []).find((a) => a.id === id);
+  if (s.r !== "jefe" && !participa(ap, s.name)) return json({ error: "No estás en el equipo de esta apertura." }, 403);
   try {
     await del(K.foto(id, n, b));
     await marcar(id, n, b, "", s);

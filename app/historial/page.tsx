@@ -55,7 +55,7 @@ export default function Historial() {
                       <td>{pct(a.justo, a.facil + a.justo + a.dificil)}</td>
                       <td>{a.malGraduados || <span className="mut">0</span>}</td>
                       <td>{a.incidentes ? <Link href={`/incidentes`} onClick={(e) => e.stopPropagation()}>{a.incidentes}{a.graves ? ` (${a.graves} grave${a.graves > 1 ? "s" : ""})` : ""}</Link> : <span className="mut">0</span>}</td>
-                      <td className="small">{a.mejor ? <><span className="dot" style={{ background: colorDe(a.mejor.color)?.hex }} /> {a.mejor.codigo} {a.mejor.color} {signo(a.mejor.nivel)} · {fmtEstrellas(a.mejor.prom)}★<div className="mut">{a.mejor.abridor}</div></> : <span className="mut">—</span>}</td>
+                      <td className="small">{a.mejor ? <><span className="punto" style={{ background: colorDe(a.mejor.color)?.hex }} /> {a.mejor.codigo} {a.mejor.color} {signo(a.mejor.nivel)} · {fmtEstrellas(a.mejor.prom)}★<div className="mut">{a.mejor.abridor}</div></> : <span className="mut">—</span>}</td>
                     </tr>
                     {abierta === a.id && <tr><td colSpan={9}><Lecciones a={a} jefe={jefe} onGuardar={cargar} /></td></tr>}
                   </Fragment>

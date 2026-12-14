@@ -5,12 +5,13 @@ import { Barra } from "@/components/Barra";
 import { api, fechaLarga, hoy } from "@/lib/cliente";
 import { useCambios } from "@/lib/sync";
 import { ListaRanking, armarRanking } from "@/components/Ranking";
+import { EquipoApertura, equipoInicial, type Eq } from "@/components/EquipoApertura";
 import { COLORES, META, MEZCLA_BASE, ZONAS, type Modalidad } from "@/lib/protocolo";
 import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
-import { zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
+import { participantes, zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
 
-type Datos = { sesion: Sesion | null; aperturas: Apertura[]; papelera?: Borrada[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
+type Datos = { sesion: Sesion | null; aperturas: Apertura[]; papelera?: Borrada[]; plantel?: string[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
 
 export default function Panel() {
   const [d, setD] = useState<Datos | null>(null);
@@ -25,6 +26,8 @@ export default function Panel() {
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [confirmar, setConfirmar] = useState(false);
   const [purgando, setPurgando] = useState<string | null>(null);
+  const [eqNueva, setEqNueva] = useState<Eq>({ zonas: {}, apoyo: [] });
+  const [eqEdit, setEqEdit] = useState<Eq>({ zonas: {}, apoyo: [] });
 
   useEffect(() => { setId(new URLSearchParams(location.search).get("id")); }, []);
 
@@ -72,7 +75,7 @@ export default function Panel() {
 
   async function crear() {
     try {
-      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNueva }) });
+      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNueva, ...eqNueva }) });
       setNueva(false); setNombre("");
       history.replaceState(null, "", `/?id=${j.apertura.id}`);
       setId(j.apertura.id);
@@ -109,8 +112,8 @@ export default function Panel() {
               </select>
             )}
             {d?.id && <a className="btn" href={`/api/export?id=${encodeURIComponent(d.id)}`}>Descargar registro (CSV)</a>}
-            {jefe && <button className="btn" onClick={() => { setNueva((v) => !v); setEditar(false); }}>Nueva apertura</button>}
-            {jefe && d?.id && <button className="btn" onClick={() => { setEditar((v) => !v); setNueva(false); setConfirmar(false); setNuevoNombre(ap?.nombre || ""); }}>Editar o eliminar</button>}
+            {jefe && <button className="btn" onClick={() => { setNueva((v) => !v); setEditar(false); setEqNueva(equipoInicial(d?.aperturas[0], d?.plantel || [])); }}>Nueva apertura</button>}
+            {jefe && d?.id && <button className="btn" onClick={() => { setEditar((v) => !v); setNueva(false); setConfirmar(false); setNuevoNombre(ap?.nombre || ""); setEqEdit({ zonas: ap?.zonas || {}, apoyo: ap?.apoyo || [] }); }}>Equipo, editar o eliminar</button>}
           </div>
         </div>
         {jefe && nueva && (
@@ -118,7 +121,12 @@ export default function Panel() {
             <div><label className="l" htmlFor="f">Fecha</label><input id="f" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
             <div><label className="l" htmlFor="md">Modalidad</label><select id="md" value={modNueva} onChange={(e) => setModNueva(e.target.value as Modalidad)}><option value="Liga">Liga · {META.Liga} boulders</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]} boulders</option></select></div>
             <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="nm">Nombre (opcional)</label><input id="nm" value={nombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNombre(e.target.value)} /></div>
-            <button className="btn pri" onClick={crear}>Crear</button>
+          </div>
+        )}
+        {jefe && nueva && (
+          <div className="in sec" style={{ marginTop: 0 }}>
+            <EquipoApertura plantel={d?.plantel || []} eq={eqNueva} onChange={setEqNueva} />
+            <button className="btn pri" style={{ marginTop: 12 }} onClick={crear}>Crear apertura</button>
           </div>
         )}
         {jefe && editar && ap && (
@@ -126,6 +134,10 @@ export default function Panel() {
             <div className="fila" style={{ alignItems: "flex-end" }}>
               <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="rn">Nombre de la apertura del {fechaLarga(ap.fecha)}</label><input id="rn" value={nuevoNombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNuevoNombre(e.target.value)} /></div>
               <button className="btn pri" onClick={() => gestionar("PATCH", { accion: "nombre", id: ap.id, nombre: nuevoNombre }).then(() => setEditar(false))}>Guardar nombre</button>
+            </div>
+            <div className="borrar">
+              <EquipoApertura plantel={d?.plantel || []} eq={eqEdit} onChange={setEqEdit} />
+              <button className="btn pri" style={{ marginTop: 10 }} onClick={() => gestionar("PATCH", { accion: "equipo", id: ap.id, ...eqEdit }).then(() => setEditar(false))}>Guardar equipo</button>
             </div>
             <div className="borrar">
               {!confirmar ? (
@@ -158,6 +170,7 @@ export default function Panel() {
           </details>
         )}
         {err && <p className="in aviso mal">{err}</p>}
+        {!jefe && ap && d?.sesion && <MiTurno ap={ap} yo={d.sesion.name} />}
         {d && !d.id && (
           <div className="in sec">
             <h3>Todavía no hay aperturas</h3>
@@ -379,4 +392,13 @@ export default function Panel() {
       )}
     </>
   );
+}
+
+function MiTurno({ ap, yo }: { ap: Apertura; yo: string }) {
+  if (!participantes(ap).length) return null;
+  const mia = Object.entries(ap.zonas || {}).find(([, v]) => v.toLowerCase() === yo.toLowerCase());
+  const z = mia ? ZONAS.find((x) => String(x.n) === mia[0]) : null;
+  if (z) return <p className="in aviso bien">Hoy abres la <b>{z.nombre}</b>. <Link href={`/zona/${z.n}?id=${encodeURIComponent(ap.id)}`}>Ir a tu tarjeta</Link></p>;
+  if ((ap.apoyo || []).some((v) => v.toLowerCase() === yo.toLowerCase())) return <p className="in aviso jefe">Hoy estás de <b>apoyo</b>: revisa boulders de otras zonas y ayuda donde haga falta.</p>;
+  return <p className="in aviso mal">No estás en el equipo de esta apertura. Puedes mirar, pero no firmar. Si es un error, pídele al jefe que te agregue.</p>;
 }

@@ -2,7 +2,7 @@ import { K, get, hgetall, mget, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { aplicar } from "@/lib/ops";
 import { ZONAS } from "@/lib/protocolo";
-import { zonaVacia, type Apertura, type Op, type Zona } from "@/lib/types";
+import { participa, zonaVacia, type Apertura, type Op, type Zona } from "@/lib/types";
 import { planBase, type Plan } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +31,12 @@ export async function PATCH(req: Request) {
   const { id, n } = params(req);
   if (!ZONAS.some((z) => z.n === n)) return json({ error: "Zona inexistente." }, 404);
   const lista = (await get<Apertura[]>(K.aperturas)) || [];
-  if (!lista.some((a) => a.id === id)) return json({ error: "Apertura inexistente." }, 404);
+  const ap = lista.find((a) => a.id === id);
+  if (!ap) return json({ error: "Apertura inexistente." }, 404);
+  if (s.r !== "jefe" && !participa(ap, s.name)) return json({ error: "No estás en el equipo de esta apertura. Pídele al jefe que te agregue." }, 403);
   const { ops } = (await req.json().catch(() => ({}))) as { ops?: Op[] };
   if (!Array.isArray(ops) || !ops.length || ops.length > 30) return json({ error: "Sin cambios." }, 400);
+  if (s.r !== "jefe" && ap.zonas?.[n] && ops.some((o) => o.path[0] === "abridor")) return json({ error: "El jefe ya asignó el abridor de esta zona." }, 403);
   try {
     const z = await update<Zona>(K.zona(id, n), (cur) => aplicar({ ...zonaVacia(), ...(cur || {}) }, ops, s));
     const v = await tocar(id);

@@ -1,0 +1,56 @@
+# Apertura Gravity
+
+Plataforma web para seguir el protocolo de apertura de boulders **por zona** en la sala de boulder de Gravity (Mall Sport), con el gimnasio cerrado durante la apertura.
+
+## Qué hace
+
+- **Panel de zonas** (`/`): las 8 zonas de la apertura con su estado, avance, abridor y boulders por color. Muestra los pendientes del jefe de abridores y la mezcla de colores de todo el gimnasio.
+- **Tarjeta de zona** (`/zona/1` … `/zona/8`): la tarjeta digital que sigue cada abridor:
+  1. Preparar la zona (checklist)
+  2. Mientras instalas (reglas)
+  3. Boulders de la zona: color, altura con control automático del techo del color, checks del abridor, **revisión cruzada** por otro abridor y OK del jefe cuando se necesita
+  4. Cierre de la zona
+  5. Reportes de daños y riesgos
+  6. Aprobación del jefe: solo con todo lo anterior completo
+- **Guía de criterios** (`/guia`): colores, grados V, alturas, caídas, Liga y Boulder Beats, colores que no van juntos.
+- **Tarjetas imprimibles** (`/imprimir`): una tarjeta A4 doble faz por zona, de respaldo en papel.
+
+Todo se guarda online y se actualiza solo cada pocos segundos, así el jefe ve el avance de todas las zonas en vivo.
+
+### Reglas que la app hace cumplir
+- Un boulder no queda **Aprobado** si el revisor es la misma persona que lo abrió.
+- Si la altura supera el máximo del color, el boulder queda **Bloqueado** (verde 3 m, amarillo y azul 3,5 m, rojo 4 m).
+- Morado, negro y rosado sobre 4 m, o cualquier posición expuesta sobre 3 m, necesitan el **OK del jefe**.
+- Si se cambia el color, la altura o la exposición de un boulder ya revisado, la revisión se reinicia.
+- Si se cambia algo en una zona ya aprobada, la zona vuelve a quedar pendiente.
+- Solo el jefe crea aperturas, aprueba zonas y marca reportes como resueltos.
+
+## Acceso
+Se entra con nombre y PIN. Hay dos PIN: uno para abridores y otro para el jefe de abridores. El nombre que escribe cada uno es el que queda en los registros.
+
+## Cambiar textos, zonas o colores
+Todo el contenido del protocolo está en **`lib/protocolo.ts`**: reglas, checklists, colores, alturas, nombres de las zonas y meta de boulders. Al cambiarlo, se actualizan la app y las tarjetas imprimibles.
+
+## Publicar en Vercel (una vez)
+
+1. **Sube el proyecto a GitHub** (repositorio privado).
+2. En [vercel.com](https://vercel.com) → **Add New → Project** → importa el repositorio. Vercel detecta Next.js solo.
+3. Antes de desplegar, en **Environment Variables** agrega:
+   - `ABRIDOR_PIN`: el PIN para los abridores
+   - `JEFE_PIN`: el PIN del jefe de abridores
+   - `AUTH_SECRET`: un texto largo al azar (por ejemplo, lo que entrega `openssl rand -hex 32`)
+4. **Deploy**.
+5. Conecta la base de datos: en el proyecto de Vercel → **Storage** → **Upstash for Redis** (Marketplace, plan gratis) → crear y conectar al proyecto. Esto agrega solas las variables `KV_REST_API_URL` y `KV_REST_API_TOKEN`.
+6. **Redeploy** (Deployments → ⋯ → Redeploy) para que tome la base de datos.
+7. Entra con el PIN del jefe y crea la primera apertura con **Nueva apertura**. Comparte el link y el PIN de abridores.
+
+Cada vez que se haga un cambio en GitHub, Vercel publica la nueva versión solo.
+
+## Probar en tu computador
+
+```bash
+npm install
+npm run dev
+```
+
+Abre http://localhost:3000. Sin variables de entorno, los PIN de prueba son `1234` (abridor) y `9999` (jefe) y los datos se guardan en `.data/db.json`.

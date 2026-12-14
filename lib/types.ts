@@ -1,0 +1,48 @@
+export type Flags = Record<string, boolean>;
+
+export type Boulder = {
+  n: number;
+  color: string;
+  altura: string;
+  linea: string;
+  abridor: string;
+  abridorChecks: Flags;
+  revisor: string;
+  revChecks: Flags;
+  expuesto: boolean;
+  okJefe: boolean;
+  obs: string;
+  createdAt: string;
+};
+
+export type Reporte = { texto: string; autor: string; at: string; resuelto: boolean };
+
+export type Zona = {
+  abridor: string;
+  modalidad: "Liga" | "Boulder Beats";
+  prep: Flags;
+  boulders: Record<string, Boulder>;
+  cierre: Flags;
+  reportes: Record<string, Reporte>;
+  jefe: { aprobado: boolean; por: string; at: string };
+  updatedAt: string;
+};
+
+export type Apertura = { id: string; fecha: string; nombre: string; createdAt: string };
+
+export type Op =
+  | { op: "set"; path: string[]; value: unknown }
+  | { op: "del"; path: string[] };
+
+export type Sesion = { r: "abridor" | "jefe"; name: string; exp: number };
+
+export const zonaVacia = (): Zona => ({
+  abridor: "",
+  modalidad: "Liga",
+  prep: {},
+  boulders: {},
+  cierre: {},
+  reportes: {},
+  jefe: { aprobado: false, por: "", at: "" },
+  updatedAt: "",
+});

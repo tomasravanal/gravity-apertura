@@ -35,6 +35,7 @@ export type Zona = {
   updatedAt: string;
 };
 
+export type Borrada = Apertura & { borradaAt: string; por: string; boulders: number };
 export type Apertura = { id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string };
 
 export type Op =

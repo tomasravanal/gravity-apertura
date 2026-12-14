@@ -195,3 +195,9 @@ details.sec>summary{cursor:pointer}
 .rk .sw2{width:64px;height:64px;border-radius:10px}
 .rk .nota{text-align:right}
 .rk .nota b{display:block;font-size:22px}
+
+.btn.peligro{background:var(--rojo);color:#fff;border-color:var(--rojo)}
+.borrar{margin-top:14px;padding-top:14px;border-top:1px solid var(--line, #8883)}
+.papelera{margin-top:12px;font-size:14px}
+.papelera summary{cursor:pointer;font-weight:600}
+.pap{padding:8px 0;border-top:1px solid var(--line, #8883)}

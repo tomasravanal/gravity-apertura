@@ -8,9 +8,9 @@ import { ListaRanking, armarRanking } from "@/components/Ranking";
 import { COLORES, META, MEZCLA_BASE, ZONAS, type Modalidad } from "@/lib/protocolo";
 import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
-import { zonaVacia, type Apertura, type Sesion, type Zona } from "@/lib/types";
+import { zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
 
-type Datos = { sesion: Sesion | null; aperturas: Apertura[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
+type Datos = { sesion: Sesion | null; aperturas: Apertura[]; papelera?: Borrada[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
 
 export default function Panel() {
   const [d, setD] = useState<Datos | null>(null);
@@ -21,6 +21,10 @@ export default function Panel() {
   const [nombre, setNombre] = useState("");
   const [modNueva, setModNueva] = useState<Modalidad>("Liga");
   const [mezcla, setMezcla] = useState<Mezcla | null>(null);
+  const [editar, setEditar] = useState(false);
+  const [nuevoNombre, setNuevoNombre] = useState("");
+  const [confirmar, setConfirmar] = useState(false);
+  const [purgando, setPurgando] = useState<string | null>(null);
 
   useEffect(() => { setId(new URLSearchParams(location.search).get("id")); }, []);
 
@@ -75,6 +79,18 @@ export default function Panel() {
     } catch (e) { setErr((e as Error).message); }
   }
 
+  async function gestionar(metodo: "DELETE" | "PATCH", body?: object) {
+    try {
+      const url = metodo === "DELETE" ? `/api/aperturas?id=${encodeURIComponent(d!.id!)}` : "/api/aperturas";
+      await api(url, { method: metodo, body: body ? JSON.stringify(body) : undefined });
+      setConfirmar(false); setPurgando(null);
+      if (metodo === "DELETE") { setEditar(false); history.replaceState(null, "", "/"); setId(null); }
+      await cargar();
+    } catch (e) { setErr((e as Error).message); }
+  }
+  const nBoulders = res.reduce((t, x) => t + x.r.bs.length, 0);
+  const papelera = d?.papelera || [];
+
   return (
     <>
       <Barra s={d?.sesion} id={d?.id} />
@@ -93,7 +109,8 @@ export default function Panel() {
               </select>
             )}
             {d?.id && <a className="btn" href={`/api/export?id=${encodeURIComponent(d.id)}`}>Descargar registro (CSV)</a>}
-            {jefe && <button className="btn" onClick={() => setNueva((v) => !v)}>Nueva apertura</button>}
+            {jefe && <button className="btn" onClick={() => { setNueva((v) => !v); setEditar(false); }}>Nueva apertura</button>}
+            {jefe && d?.id && <button className="btn" onClick={() => { setEditar((v) => !v); setNueva(false); setConfirmar(false); setNuevoNombre(ap?.nombre || ""); }}>Editar o eliminar</button>}
           </div>
         </div>
         {jefe && nueva && (
@@ -103,6 +120,42 @@ export default function Panel() {
             <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="nm">Nombre (opcional)</label><input id="nm" value={nombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNombre(e.target.value)} /></div>
             <button className="btn pri" onClick={crear}>Crear</button>
           </div>
+        )}
+        {jefe && editar && ap && (
+          <div className="in sec">
+            <div className="fila" style={{ alignItems: "flex-end" }}>
+              <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="rn">Nombre de la apertura del {fechaLarga(ap.fecha)}</label><input id="rn" value={nuevoNombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNuevoNombre(e.target.value)} /></div>
+              <button className="btn pri" onClick={() => gestionar("PATCH", { accion: "nombre", id: ap.id, nombre: nuevoNombre }).then(() => setEditar(false))}>Guardar nombre</button>
+            </div>
+            <div className="borrar">
+              {!confirmar ? (
+                <button className="btn peligro" onClick={() => setConfirmar(true)}>Eliminar esta apertura</button>
+              ) : (
+                <div className="aviso mal">
+                  <p><b>¿Eliminar la apertura del {fechaLarga(ap.fecha)}?</b> {nBoulders ? `Tiene ${nBoulders} boulder${nBoulders === 1 ? "" : "s"} registrado${nBoulders === 1 ? "" : "s"}, con sus revisiones, fotos y votos.` : "No tiene boulders registrados."} Queda 30 días en la papelera por si fue un error.</p>
+                  <div className="fila" style={{ marginTop: 8 }}>
+                    <button className="btn peligro" onClick={() => gestionar("DELETE")}>Sí, eliminar</button>
+                    <button className="btn" onClick={() => setConfirmar(false)}>Cancelar</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {jefe && papelera.length > 0 && (
+          <details className="in papelera">
+            <summary>Papelera · {papelera.length} apertura{papelera.length === 1 ? "" : "s"} eliminada{papelera.length === 1 ? "" : "s"}</summary>
+            <p className="mut">Se borran para siempre a los 30 días de eliminadas.</p>
+            {papelera.map((a) => (
+              <div key={a.id} className="fila pap">
+                <span style={{ flex: 1, minWidth: 200 }}><b>{fechaLarga(a.fecha)}</b>{a.nombre ? ` · ${a.nombre}` : ""} <span className="mut">· {a.boulders} boulders · la eliminó {a.por} el {fechaLarga(a.borradaAt.slice(0, 10))}</span></span>
+                <button className="btn" onClick={() => gestionar("PATCH", { accion: "restaurar", id: a.id })}>Restaurar</button>
+                {purgando === a.id
+                  ? <button className="btn peligro" onClick={() => gestionar("PATCH", { accion: "purgar", id: a.id })}>Confirmar: borrar para siempre</button>
+                  : <button className="btn" onClick={() => setPurgando(a.id)}>Borrar para siempre</button>}
+              </div>
+            ))}
+          </details>
         )}
         {err && <p className="in aviso mal">{err}</p>}
         {d && !d.id && (

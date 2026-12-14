@@ -26,12 +26,12 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
   const [mas, setMas] = useState(false);
   useEffect(() => setMas(false), [p]);
   const q = id ? `?id=${encodeURIComponent(id)}` : "";
-  const href = (h: string) => (h === "/" || h === "/chapas" ? `${h}${q}` : h);
+  const href = (h: string) => (h === "/" ? `${h}${q}` : h);
   const enZonas = p === "/" || p.startsWith("/zona");
   const links: [string, string, string][] = [
     ["/", "Zonas", "zonas"],
     ["/guia", "Guía", "guia"],
-    ["/chapas", "Chapas QR", "chapas"],
+    ["/chapas", "QR del gimnasio", "chapas"],
     ["/equipo", "Equipo", "equipo"],
     ["/historial", "Historial", "historial"],
     ["/incidentes", "Incidentes", "incidentes"],

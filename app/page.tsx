@@ -346,7 +346,7 @@ export default function Panel() {
           <section className="band">
             <div className="in">
               <h2>Lo que dicen los escaladores</h2>
-              <p className="lead" style={{ marginTop: 0 }}>Votos desde el QR de cada chapa: ¿fácil, justo o difícil para su color? Con 3 votos o más se marca si conviene revisar el nivel.</p>
+              <p className="lead" style={{ marginTop: 0 }}>Votos desde el QR del gimnasio: ¿fácil, justo o difícil para su color? Con 3 votos o más se marca si conviene revisar el nivel.</p>
               <div className="scroll">
                 <table className="tabla">
                   <thead><tr><th>Boulder</th><th>Color</th><th>Fácil</th><th>Justo</th><th>Difícil</th><th>Lectura</th></tr></thead>

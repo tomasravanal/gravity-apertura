@@ -34,6 +34,7 @@ function describir(o: Op, antes: Zona): string {
       }
       const f = p[2];
       if (f === "color") return `${bn}: color ${v || "sin color"}`;
+      if (f === "presa") return `${bn}: presas ${v || "sin color"}`;
       if (f === "nivel") return `${bn}: nivel ${signo(String(v)) || "sin nivel"}`;
       if (f === "altura") return `${bn}: altura ${v || "—"} m`;
       if (f === "expuesto") return `${bn}: ${v ? "marcó" : "quitó"} posición expuesta`;

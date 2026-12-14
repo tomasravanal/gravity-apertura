@@ -28,10 +28,11 @@ export default async function Ranking({ searchParams }: { searchParams: Promise<
           <div style={{ letterSpacing: 4, fontWeight: 600, fontSize: 14, marginTop: 10 }}>GRAVITY</div>
           <h1 style={{ marginTop: 8 }}>Los boulders <b>favoritos</b></h1>
           <p style={{ opacity: 0.8, margin: "8px 0 0" }}>
-            {ap ? `Apertura del ${fecha}. ` : ""}Según las estrellas que dejan los escaladores desde el QR de cada chapa. Entra al ranking con {MIN_ESTRELLAS} votos o más.
+            {ap ? `Apertura del ${fecha}. ` : ""}Según las estrellas que dejan los escaladores desde el QR del gimnasio. Entra al ranking con {MIN_ESTRELLAS} votos o más.
           </p>
+          <a href="/escalar" className="btn grande" style={{ marginTop: 16, background: "#fff", color: "#2a272b", borderColor: "#fff" }}>Calificar un boulder</a>
           <div style={{ color: "var(--ink)" }}>
-            {filas.length ? <ListaRanking filas={filas} max={20} /> : <p className="sec">Todavía no hay boulders con {MIN_ESTRELLAS} votos. ¡Escanea el QR de tu boulder favorito y vota!</p>}
+            {filas.length ? <ListaRanking filas={filas} max={20} /> : <p className="sec">Todavía no hay boulders con {MIN_ESTRELLAS} votos. ¡Escanea el QR del gimnasio y califica tus favoritos!</p>}
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { Campo } from "@/components/Campo";
 import { api, fechaLarga } from "@/lib/cliente";
 import { comprimir, useCambios } from "@/lib/sync";
 import {
+  PRESAS, presaDe, nombrePresas,
   ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, ZONAS, altLabel,
 } from "@/lib/protocolo";
 import { alturaInfo, codigo, estrellasDe, fmtEstrellas, colorDe, estadoBoulder, lecturaVotos, mismo, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
@@ -230,6 +231,7 @@ export default function ZonaPage() {
             {!r.prepOk && <div className="aviso mal">Termina la preparación de la zona antes de instalar.</div>}
             {bs.map(([bid, b]) => (
               <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} ap={id!} zona={n} votos={votosDe(votos, n, bid)} estrellas={estrellasDe(votos, n, bid)}
+                gemelos={bs.filter(([k, x]) => k !== bid && x.presa && x.presa === b.presa).map(([, x]) => x)}
                 avisar={setToast} recargar={cargar}
                 set={(p, v) => set(["boulders", bid, ...p], v)}
                 del={() => { if (window.confirm?.(`¿Borrar el boulder ${b.n}?`) !== false) guardar([{ op: "del", path: ["boulders", bid] }]); }}
@@ -296,6 +298,7 @@ export default function ZonaPage() {
                   <ul style={{ margin: 0, paddingLeft: 20 }}>
                     <Req ok={r.prepOk} t="Preparación completa" />
                     <Req ok={bs.length > 0 && r.aprobados === bs.length} t={`Todos los boulders aprobados (${r.aprobados}/${bs.length})`} />
+                    <Req ok={bs.length > 0 && bs.every(([, x]) => x.presa)} t="Color de presas en todos los boulders (para que los clientes los encuentren)" />
                     <Req ok={r.cierreOk} t="Cierre completo" />
                     <Req ok={r.reportes === 0} t="Sin reportes abiertos" />
                     <li className="mut">{cub.every(Boolean) ? "✓" : "·"} Asignación del día cubierta ({cub.filter(Boolean).length}/{meta}). Es una referencia, no bloquea.</li>
@@ -323,8 +326,8 @@ function Req({ ok, t }: { ok: boolean; t: string }) {
   return <li style={{ color: ok ? undefined : "var(--rojo)" }}>{ok ? "✓ " : "✗ "}{t}</li>;
 }
 
-function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, avisar, recargar }: {
-  bid: string; b: Boulder; yo: string; jefe: boolean;
+function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, gemelos, avisar, recargar }: {
+  bid: string; b: Boulder; yo: string; jefe: boolean; gemelos: Boulder[];
   set: (p: string[], v: unknown) => void; del: () => void;
   ap: string; zona: number; votos: { facil: number; justo: number; dificil: number }; estrellas: { n: number; prom: number };
   avisar: (t: string) => void; recargar: () => void;
@@ -346,6 +349,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, a
   const e = estadoBoulder(b);
   const h = alturaInfo(b);
   const c = colorDe(b.color);
+  const pr = presaDe(b.presa);
   const abridorOk = ABRIDOR_CHECKS.every((i) => b.abridorChecks?.[i.k]);
   const revMismo = b.revisor.trim() !== "" && mismo(b.revisor, b.abridor);
   const puedoRevisar = !mismo(yo, b.abridor);
@@ -357,6 +361,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, a
         <b>Boulder {b.n}</b>
         <span className="mut small" title="Código para la chapa y los reportes">{codigo(zona, b.n)}</span>
         {c && <span className="pill" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(b.nivel)} · {b.nivel === "-" ? c.menos : b.nivel === "+" ? c.mas : c.v}</span>}
+        {pr ? <span className="pill presa"><i style={{ background: pr.hex }} />{nombrePresas(b.presa)}</span> : <span className="pill rojo">Falta color de presas</span>}
         <span className={`pill ${tonoEstado[e]}`}>{e === "Aprobado" ? "Aprobado" : e === "Abriendo" ? "No habilitado · abriendo" : e === "Por revisar" ? "No habilitado · por revisar" : e === "Falta jefe" ? "No habilitado · falta OK del jefe" : "Bloqueado"}</span>
         {b.linea && !abierto && <span className="mut small">{b.linea}</span>}
         <span className="flecha" />
@@ -370,6 +375,15 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, a
                 onClick={() => set(["color"], b.color === x.c ? "" : x.c)} aria-pressed={b.color === x.c}>{x.c}</button>
             ))}
           </div>
+          <h4 style={{ marginTop: 10 }}>Color de presas</h4>
+          <div className="chips">
+            {PRESAS.map((x) => (
+              <button key={x.c} className={`chip ${b.presa === x.c ? "on" : ""}`} style={{ background: x.hex, color: x.ink, boxShadow: x.c === "Blanco" ? "inset 0 0 0 1px #0002" : undefined }}
+                onClick={() => set(["presa"], b.presa === x.c ? "" : x.c)} aria-pressed={b.presa === x.c}>{x.c}</button>
+            ))}
+          </div>
+          {!b.presa && <div className="aviso mal">Marca el color de presas: así los clientes encuentran este boulder en la app.</div>}
+          {gemelos.length > 0 && <div className="aviso jefe">En esta zona también hay {gemelos.length === 1 ? "otro boulder" : `${gemelos.length} boulders`} con {nombrePresas(b.presa).toLowerCase()} ({gemelos.map((g) => `${g.color || "sin color"} ${signo(g.nivel)}`.trim()).join(", ")}). Los clientes los distinguirán por el color de chapa{gemelos.some((g) => g.color === b.color) ? ", pero aquí hasta la chapa coincide: conviene cambiar uno" : ""}.</div>}
           <h4 style={{ marginTop: 10 }}>Nivel dentro del color</h4>
           <div className="niv" role="group" aria-label="Nivel">
             {(["-", "+"] as const).map((nv) => (
@@ -458,7 +472,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, a
               </div>
               {lectura && <div className="aviso jefe">{lectura}. Revisa si corresponde cambiar el nivel o el color.</div>}
             </>
-          ) : <p className="small mut" style={{ margin: "2px 0" }}>Aún sin votos. Imprime la chapa con QR desde «Chapas QR».</p>}
+          ) : <p className="small mut" style={{ margin: "2px 0" }}>Aún sin votos. Los clientes califican desde el QR del gimnasio.</p>}
         </div>
       </div>
       <div className="fila" style={{ justifyContent: "flex-end", marginTop: 10 }}>

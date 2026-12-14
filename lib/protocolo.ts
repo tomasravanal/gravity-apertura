@@ -144,3 +144,25 @@ export const CHAPA: string[] = [
   "No debe ser un obstáculo ni un riesgo de golpe.",
   "Si la dificultad cambia en la revisión, se cambia la chapa.",
 ];
+
+// Colores de presas: con la zona, permiten a los clientes encontrar cada boulder sin QR por boulder
+export type Presa = { c: string; pl: string; hex: string; ink: string };
+export const PRESAS: Presa[] = [
+  { c: "Blanco", pl: "blancas", hex: "#F5F4F0", ink: "#2a272b" },
+  { c: "Negro", pl: "negras", hex: "#1F1D20", ink: "#ffffff" },
+  { c: "Gris", pl: "grises", hex: "#8C8B8E", ink: "#ffffff" },
+  { c: "Amarillo", pl: "amarillas", hex: "#F5D21C", ink: "#2b2a05" },
+  { c: "Naranja", pl: "naranjas", hex: "#F28A22", ink: "#2b1600" },
+  { c: "Rojo", pl: "rojas", hex: "#D8352B", ink: "#ffffff" },
+  { c: "Rosado", pl: "rosadas", hex: "#EE6FB1", ink: "#2b0a1c" },
+  { c: "Morado", pl: "moradas", hex: "#8646B2", ink: "#ffffff" },
+  { c: "Azul", pl: "azules", hex: "#2D5DB5", ink: "#ffffff" },
+  { c: "Celeste", pl: "celestes", hex: "#5CBDE8", ink: "#05222e" },
+  { c: "Verde", pl: "verdes", hex: "#36A24A", ink: "#ffffff" },
+  { c: "Lima", pl: "color lima", hex: "#B6D633", ink: "#1d2605" },
+  { c: "Café", pl: "café", hex: "#87563A", ink: "#ffffff" },
+  { c: "Madera", pl: "de madera", hex: "#C9A36B", ink: "#2a1c08" },
+];
+export const presaDe = (c?: string) => PRESAS.find((x) => x.c === c);
+// "Presas rojas", "Presas de madera"
+export const nombrePresas = (c?: string) => { const p = presaDe(c); return p ? `Presas ${p.pl}` : ""; };

@@ -1,13 +1,19 @@
-.etiquetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;padding:0 max(5vw,16px) 40px;max-width:1240px;margin:0 auto}
-.etq{background:#fff;color:#2a272b;border:3px solid;border-radius:12px;overflow:hidden;break-inside:avoid;color-scheme:light;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.etq .banda{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:15px}
-.etq .banda b{font-size:18px}
-.etq .qr{padding:10px 18px 4px}
-.etq .qr svg{display:block;width:100%;height:auto}
-.etq .pie{text-align:center;font-size:12px;padding:0 6px 8px}
+.cartel{background:#fff;color:#2a272b;color-scheme:light;width:min(560px,calc(100% - 32px));margin:0 auto 48px;border-radius:24px;padding:28px 32px 32px;text-align:center;box-shadow:var(--sh2);-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow:hidden;position:relative}
+.franja-c{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(7,1fr);height:12px}
+.franja-c i{display:block}
+.c-marca{letter-spacing:8px;font-weight:700;font-size:18px;margin-top:14px}
+.cartel h2{font-size:34px;font-weight:300;line-height:1.1;margin:14px 0 18px}
+.cartel h2 b{font-weight:800}
+.c-qr{width:72%;margin:0 auto}
+.c-qr svg{display:block;width:100%;height:auto}
+.cartel ol{list-style:none;padding:0;margin:22px 0 10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.cartel li{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:500}
+.cartel li b{width:32px;height:32px;border-radius:50%;background:#2a272b;color:#fff;display:grid;place-items:center;flex:none}
+.cartel p{margin:8px 0 0;font-size:14px;color:#625e63}
 @media print{
-  @page{size:A4;margin:10mm}
+  @page{size:A4;margin:12mm}
   html,body{background:#fff!important}
-  .etiquetas{grid-template-columns:repeat(4,1fr);gap:5mm;padding:0;max-width:none}
-  .etq{border-width:2px}
+  .cartel{box-shadow:none;width:100%;border-radius:0;padding:24mm 14mm 14mm}
+  .cartel h2{font-size:44px}
+  .cartel li{font-size:20px}
 }

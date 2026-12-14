@@ -3,6 +3,7 @@ export type Flags = Record<string, boolean>;
 export type Boulder = {
   n: number;
   color: string;
+  presa?: string; // color de las presas
   nivel: "" | "-" | "+";
   altura: string;
   linea: string;

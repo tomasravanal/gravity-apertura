@@ -4,7 +4,7 @@ import { COOKIE, verificar } from "./lib/auth";
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const publico =
-    pathname.startsWith("/login") || pathname.startsWith("/api/login") || pathname.startsWith("/v/") || pathname.startsWith("/ranking") ||
+    pathname.startsWith("/login") || pathname.startsWith("/api/login") || pathname.startsWith("/v/") || pathname.startsWith("/ranking") || pathname.startsWith("/escalar") ||
     pathname.startsWith("/api/voto") || (pathname.startsWith("/api/foto") && req.method === "GET");
   if (publico) return NextResponse.next();
   const s = await verificar(req.cookies.get(COOKIE)?.value);

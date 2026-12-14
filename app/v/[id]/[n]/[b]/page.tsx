@@ -3,7 +3,7 @@ import { K, get } from "@/lib/store";
 import { COLORES, ZONAS } from "@/lib/protocolo";
 import { codigo } from "@/lib/estado";
 import type { Zona } from "@/lib/types";
-import { Estrellas, Votar } from "./Votar";
+import { Calificar } from "@/components/Calificar";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Vota este boulder · Gravity", robots: { index: false } };
@@ -29,10 +29,7 @@ export default async function Voto({ params }: { params: Promise<{ id: string; n
               // eslint-disable-next-line @next/next/no-img-element
               <img className="foto" src={`/api/foto?id=${encodeURIComponent(id)}&n=${n}&b=${b}&v=${bl.foto}`} alt="Foto del boulder" />
             )}
-            <h1 style={{ fontSize: 30 }}>¿Te <b>gustó?</b></h1>
-            <Estrellas id={id} n={n} b={b} />
-            <h2 style={{ fontSize: 20, margin: "6px 0 0" }}>¿Cómo lo sentiste para su color?</h2>
-            <Votar id={id} n={n} b={b} />
+            <Calificar id={id} n={n} b={b} volver="/escalar" />
             <p className="mut small" style={{ margin: 0 }}>Es anónimo y ayuda a los abridores a mejorar cada apertura. <a href="/ranking">Ver el ranking de boulders</a></p>
           </>
         ) : (

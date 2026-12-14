@@ -5,7 +5,7 @@ import { Barra } from "@/components/Barra";
 import { api, fechaLarga, hoy } from "@/lib/cliente";
 import { COLORES, META_BOULDERS, ZONAS } from "@/lib/protocolo";
 import { colorDe, estadoBoulder, necesitaJefe, ordenBoulders, resumenZona, tonoEstado } from "@/lib/estado";
-import type { Apertura, Sesion, Zona } from "@/lib/types";
+import { zonaVacia, type Apertura, type Sesion, type Zona } from "@/lib/types";
 
 type Datos = { sesion: Sesion | null; aperturas: Apertura[]; id: string | null; zonas: Record<number, Zona> };
 
@@ -28,7 +28,13 @@ export default function Panel() {
 
   useEffect(() => { cargar(); const t = setInterval(cargar, 10000); return () => clearInterval(t); }, [cargar]);
 
-  const res = useMemo(() => (d ? ZONAS.map((z) => ({ z, zona: d.zonas[z.n], r: resumenZona(d.zonas[z.n]) })) : []), [d]);
+  const res = useMemo(() => {
+    if (!d?.id) return [];
+    return ZONAS.map((z) => {
+      const zona = { ...zonaVacia(), ...(d.zonas?.[z.n] || {}) };
+      return { z, zona, r: resumenZona(zona) };
+    });
+  }, [d]);
   const conteo = useMemo(() => {
     const c: Record<string, number> = {};
     res.forEach(({ r }) => r.bs.forEach((b) => { if (b.color) c[b.color] = (c[b.color] || 0) + 1; }));

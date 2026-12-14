@@ -1,5 +1,5 @@
 import { ABRIDOR_CHECKS, CIERRE, COLORES, PREPARAR, REVISION_CHECKS } from "./protocolo";
-import type { Boulder, Zona } from "./types";
+import { zonaVacia as zonaVaciaLocal, type Boulder, type Zona } from "./types";
 
 export const colorDe = (c: string) => COLORES.find((x) => x.c === c);
 export const mismo = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -39,6 +39,7 @@ export const ordenBoulders = (z: Zona) =>
 export type EstadoZona = "Sin empezar" | "Preparando" | "Abriendo" | "En revisión" | "Cierre" | "Por aprobar" | "Lista";
 
 export function resumenZona(z: Zona) {
+  z = { ...zonaVaciaLocal(), ...(z || {}) } as Zona;
   const bs = ordenBoulders(z).map(([, b]) => b);
   const est = bs.map(estadoBoulder);
   const aprobados = est.filter((e) => e === "Aprobado").length;

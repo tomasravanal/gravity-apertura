@@ -58,7 +58,7 @@ const DIAS_PAPELERA = 30;
 // Borra para siempre todos los datos de una apertura (zonas, reparto, votos y fotos)
 async function purgar(id: string) {
   const zs = (await mget(ZONAS.map((z) => K.zona(id, z.n)))) as (Zona | null)[];
-  const claves = [K.plan(id), K.version(id), K.votos(id), ...ZONAS.map((z) => K.zona(id, z.n))];
+  const claves = [K.plan(id), K.version(id), K.votos(id), K.nota(id), ...ZONAS.map((z) => K.zona(id, z.n))];
   zs.forEach((z, i) => Object.entries(z?.boulders || {}).forEach(([bid, b]) => b.foto && claves.push(K.foto(id, ZONAS[i].n, bid))));
   for (const c of claves) await del(c);
 }

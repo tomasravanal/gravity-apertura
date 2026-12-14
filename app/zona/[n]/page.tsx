@@ -272,6 +272,7 @@ export default function ZonaPage() {
               <input aria-label="Nuevo reporte" value={rep} onChange={(e) => setRep(e.target.value)} placeholder="Ej.: inserto dañado bajo el desplome, falta tornillo M10 de 60" />
               <button className="btn">Reportar</button>
             </form>
+            <p className="small" style={{ margin: "10px 0 0" }}>¿Un error de apertura, una caída peligrosa o un accidente? <Link href={`/incidentes?id=${encodeURIComponent(ap?.id || id || "")}&z=${n}`}>Registrar incidente</Link></p>
           </section>
 
           <details className="sec" id="historial">

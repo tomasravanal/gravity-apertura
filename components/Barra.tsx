@@ -11,6 +11,8 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
     ["/guia", "Guía"],
     ["/chapas", "Chapas QR"],
     ["/equipo", "Equipo"],
+    ["/historial", "Historial"],
+    ["/incidentes", "Incidentes"],
     ["/imprimir", "Imprimir"],
   ];
   return (

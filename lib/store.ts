@@ -142,6 +142,8 @@ export async function update<T>(key: string, fn: (v: T | null) => T): Promise<T>
 export const K = {
   aperturas: "ga:aperturas",
   papelera: "ga:papelera",
+  incidentes: "ga:incidentes",
+  nota: (id: string) => `ga:nota:${id}`,
   abridores: "ga:abridores",
   zona: (id: string, n: number | string) => `ga:z:${id}:${n}`,
   plan: (id: string) => `ga:plan:${id}`,

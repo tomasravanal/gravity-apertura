@@ -3,6 +3,7 @@ export type Flags = Record<string, boolean>;
 export type Boulder = {
   n: number;
   color: string;
+  nivel: "" | "-" | "+";
   altura: string;
   linea: string;
   abridor: string;
@@ -28,7 +29,7 @@ export type Zona = {
   updatedAt: string;
 };
 
-export type Apertura = { id: string; fecha: string; nombre: string; createdAt: string };
+export type Apertura = { id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string };
 
 export type Op =
   | { op: "set"; path: string[]; value: unknown }

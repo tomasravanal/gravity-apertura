@@ -2,7 +2,7 @@ import { Barra } from "@/components/Barra";
 import { Escalera } from "@/components/Escalera";
 import { Icono } from "@/components/Icono";
 import { sesion } from "@/lib/servidor";
-import { ALTURA_NOTA, CAIDAS, CHAPA, COLORES, MODALIDADES, PARES, PARES_NOTA } from "@/lib/protocolo";
+import { ALTURA_NOTA, CAIDAS, CHAPA, COLORES, MODALIDADES, NIVELES_NOTA, PARES, PARES_NOTA } from "@/lib/protocolo";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +23,13 @@ export default async function Guia() {
           <p className="lead" style={{ marginTop: 0 }}>Grado según la tabla de graduación de Gravity y altura máxima de la secuencia.</p>
           <Escalera />
           <p className="small mut">{ALTURA_NOTA} Si la altura o la caída no se pueden controlar, el boulder no se habilita, sea del color que sea.</p>
+          <p className="small mut">{NIVELES_NOTA}</p>
           <div className="cards">
             {COLORES.map((c) => (
               <div className="cc" key={c.c}>
                 <span className="c" style={{ background: c.hex, color: c.ink }}>{c.c} · {c.v}</span>
                 <p><b>{c.nivel}.</b> {c.perfil}</p>
+                <p><b>{c.c} −</b> ≈ {c.menos} · <b>{c.c} +</b> ≈ {c.mas}</p>
                 <p className="mut">Evitar: {c.evitar}</p>
               </div>
             ))}

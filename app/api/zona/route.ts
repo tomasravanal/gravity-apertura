@@ -3,6 +3,7 @@ import { json, sesion } from "@/lib/servidor";
 import { aplicar } from "@/lib/ops";
 import { ZONAS } from "@/lib/protocolo";
 import { zonaVacia, type Apertura, type Op, type Zona } from "@/lib/types";
+import { planBase, type Plan } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +27,9 @@ export async function GET(req: Request) {
   const err = await valida(id, n);
   if (err) return json({ error: err }, 404);
   const lista = (await get<Apertura[]>("ga:aperturas")) || [];
-  const z = await get<Zona>(`ga:z:${id}:${n}`);
-  return json({ sesion: s, apertura: lista.find((a) => a.id === id), zona: { ...zonaVacia(), ...(z || {}) } });
+  const ap = lista.find((a) => a.id === id);
+  const [z, p] = await Promise.all([get<Zona>(`ga:z:${id}:${n}`), get<Plan>(`ga:plan:${id}`)]);
+  return json({ sesion: s, apertura: ap, plan: p || planBase(ap?.modalidad || "Liga"), zona: { ...zonaVacia(), ...(z || {}) } });
 }
 
 export async function PATCH(req: Request) {

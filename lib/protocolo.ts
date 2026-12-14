@@ -15,7 +15,19 @@ export const ZONAS: { n: number; nombre: string }[] = [
   { n: 8, nombre: "Zona 8" },
 ];
 
-export const META_BOULDERS = 8;
+export type Modalidad = "Liga" | "Boulder Beats";
+
+// Total de boulders por apertura según la modalidad
+export const META: Record<Modalidad, number> = { Liga: 64, "Boulder Beats": 80 };
+
+// Mezcla propuesta por color y nivel (− y +). El jefe la ajusta en cada apertura.
+export const MEZCLA_BASE: Record<Modalidad, Record<string, [number, number]>> = {
+  Liga: { Verde: [4, 4], Amarillo: [5, 5], Azul: [6, 6], Rojo: [6, 6], Morado: [5, 5], Negro: [4, 4], Rosado: [2, 2] },
+  "Boulder Beats": { Verde: [5, 5], Amarillo: [6, 6], Azul: [7, 7], Rojo: [8, 8], Morado: [6, 6], Negro: [5, 5], Rosado: [3, 3] },
+};
+
+export const NIVELES_NOTA =
+  "Cada color tiene dos niveles: − es la parte fácil del rango y + la difícil. Así no todos los boulders de un color quedan iguales.";
 
 export const REGLAS: [string, string][] = [
   ["Nadie debajo", "Con el gimnasio cerrado el riesgo son los otros abridores: nadie trabaja ni pasa bajo tu muro mientras instalas."],
@@ -68,30 +80,30 @@ export const CIERRE: Item[] = [
 ];
 
 export type Color = {
-  c: string; hex: string; ink: string; v: string; nivel: string;
+  c: string; hex: string; ink: string; v: string; nivel: string; menos: string; mas: string;
   max: number; jefeSobre?: number; perfil: string; evitar: string;
 };
 
 export const COLORES: Color[] = [
-  { c: "Verde", hex: "#8BCB4C", ink: "#1d2a10", v: "VB–V0", nivel: "Muy fácil", max: 3,
+  { c: "Verde", menos: "VB", mas: "V0", hex: "#8BCB4C", ink: "#1d2a10", v: "VB–V0", nivel: "Muy fácil", max: 3,
     perfil: "Para quien empieza. Movimientos simples, como una escalera. Presas grandes y fáciles de ver.",
     evitar: "Técnica avanzada, fuerza máxima, dinámicos exigentes." },
-  { c: "Amarillo", hex: "#EDE837", ink: "#2b2a05", v: "V0–V1", nivel: "Fácil", max: 3.5,
+  { c: "Amarillo", menos: "V0", mas: "V1", hex: "#EDE837", ink: "#2b2a05", v: "V0–V1", nivel: "Fácil", max: 3.5,
     perfil: "Técnica básica. Presas buenas y posiciones estables. Puede sumar presas intermedias o giros simples.",
     evitar: "Depender de fuerza elevada." },
-  { c: "Azul", hex: "#375B9A", ink: "#ffffff", v: "V2–V3", nivel: "Mediano", max: 3.5,
+  { c: "Azul", menos: "V2", mas: "V3", hex: "#375B9A", ink: "#ffffff", v: "V2–V3", nivel: "Mediano", max: 3.5,
     perfil: "Algunos meses de experiencia. Coordinación, equilibrio, cambios de ritmo y lectura.",
     evitar: "Depender de un único movimiento máximo." },
-  { c: "Rojo", hex: "#DD4236", ink: "#ffffff", v: "V4–V5", nivel: "Difícil", max: 4,
+  { c: "Rojo", menos: "V4", mas: "V5", hex: "#DD4236", ink: "#ffffff", v: "V4–V5", nivel: "Difícil", max: 3.5,
     perfil: "Escaladores con experiencia. Dinámicos moderados y secuencias técnicas complejas.",
     evitar: "Dinámicos con trayectoria lateral peligrosa." },
-  { c: "Morado", hex: "#8645A6", ink: "#ffffff", v: "V6–V7", nivel: "Muy difícil", max: 99, jefeSobre: 4,
+  { c: "Morado", menos: "V6", mas: "V7", hex: "#8645A6", ink: "#ffffff", v: "V6–V7", nivel: "Muy difícil", max: 99, jefeSobre: 4,
     perfil: "Movimientos originales y creativos. Alta exigencia técnica, física y mental.",
     evitar: "Que la dificultad justifique una caída peligrosa." },
-  { c: "Negro", hex: "#231F20", ink: "#ffffff", v: "V8–V9", nivel: "Extremadamente difícil", max: 99, jefeSobre: 4,
+  { c: "Negro", menos: "V8", mas: "V9", hex: "#231F20", ink: "#ffffff", v: "V8–V9", nivel: "Extremadamente difícil", max: 99, jefeSobre: 4,
     perfil: "Estilo y dificultad según el objetivo de la apertura.",
     evitar: "Saltarse fijación, revisión o habilitación." },
-  { c: "Rosado", hex: "#D84BAE", ink: "#ffffff", v: "V10+", nivel: "Mutante", max: 99, jefeSobre: 4,
+  { c: "Rosado", menos: "V10", mas: "V11+", hex: "#D84BAE", ink: "#ffffff", v: "V10+", nivel: "Mutante", max: 99, jefeSobre: 4,
     perfil: "Estilo y dificultad según el objetivo de la apertura.",
     evitar: "Saltarse fijación, revisión o habilitación." },
 ];

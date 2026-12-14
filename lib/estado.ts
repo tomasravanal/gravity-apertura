@@ -27,7 +27,7 @@ export function necesitaJefe(b: Boulder) {
 export function estadoBoulder(b: Boulder): EstadoBoulder {
   const h = alturaInfo(b);
   if (h.excede) return "Bloqueado";
-  if (!b.color || !h.ok || !all(ABRIDOR_CHECKS, b.abridorChecks)) return "Abriendo";
+  if (!b.color || !b.nivel || !h.ok || !all(ABRIDOR_CHECKS, b.abridorChecks)) return "Abriendo";
   if (!b.revisor.trim() || mismo(b.revisor, b.abridor) || !all(REVISION_CHECKS, b.revChecks)) return "Por revisar";
   if (necesitaJefe(b) && !b.okJefe) return "Falta jefe";
   return "Aprobado";

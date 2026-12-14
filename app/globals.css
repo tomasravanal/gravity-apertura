@@ -144,3 +144,28 @@ label.l{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
 .bl[open]>summary .flecha::after{content:"Ocultar"}
 .bl:not([open])>summary .flecha::after{content:"Ver"}
 @media(max-width:600px){.quien{font-size:13px;padding:4px 10px}.links a{padding:6px 11px;font-size:14px}}
+.scroll{overflow-x:auto}
+.reparto{border-collapse:collapse;width:100%;margin-top:14px;background:var(--card);font-size:15px}
+.reparto th,.reparto td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.reparto th{font-weight:600;color:var(--mut);font-size:14px}
+.reparto td.c,.reparto th:not(:first-child){text-align:center}
+.reparto tr.mas td{border-bottom:2px solid var(--line)}
+.reparto td.ok{color:light-dark(#3c6b14,#b4ea85);font-weight:700;background:#8BCB4C22}
+.reparto select{width:auto;min-height:36px;padding:4px 8px;font-size:16px;background:transparent;border-color:transparent;text-align:center}
+.reparto td.ok select{color:inherit;font-weight:700}
+.reparto select:hover{border-color:var(--line)}
+.reparto tfoot td{border-bottom:0;padding-top:10px}
+.chipt{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:14px}
+.mezclaed{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px}
+.mzr{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:end}
+.mzr .chipt{align-self:center}
+.mzi span{display:block;font-size:14px;font-weight:600}
+.mzi input{min-height:40px;padding:6px 8px}
+details.sec>summary{cursor:pointer}
+.asig{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.slot{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;font-weight:700;font-size:15px;border:2px solid transparent}
+.slot.ok{outline:3px solid var(--verde);outline-offset:2px}
+.slot small{font-weight:500;opacity:.85}
+.niv{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.niv button{min-height:40px;min-width:64px;border:0;background:transparent;cursor:pointer;font-weight:700}
+.niv button.on{background:var(--ink);color:var(--bg)}

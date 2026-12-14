@@ -29,7 +29,7 @@ export function aplicar(z: Zona, ops: Op[], s: Sesion): Zona {
     }
   }
   // Si cambia el color, la altura o la exposición de un boulder ya revisado, la revisión se reinicia.
-  const INVALIDA = new Set(["color", "altura", "expuesto"]);
+  const INVALIDA = new Set(["color", "nivel", "altura", "expuesto"]);
   const bs = out.boulders as Record<string, Record<string, unknown>> | undefined;
   for (const o of ops) {
     const p = o.path;

@@ -4,7 +4,7 @@ import { BotonImprimir } from "@/components/BotonImprimir";
 import { Icono } from "@/components/Icono";
 import { sesion } from "@/lib/servidor";
 import {
-  ABRIDOR_CHECKS, ALTURA_NOTA, CAIDAS, CIERRE, COLORES, DURANTE, GIMNASIO, META_BOULDERS, MODALIDADES, PARES, PREPARAR,
+  ABRIDOR_CHECKS, ALTURA_NOTA, CAIDAS, CIERRE, COLORES, DURANTE, GIMNASIO, META, MODALIDADES, PARES, PREPARAR,
   REGLAS, REVISION_CHECKS, ZONAS, altLabel,
 } from "@/lib/protocolo";
 import "./print.css";
@@ -22,7 +22,7 @@ function Frente({ nombre }: { nombre: string }) {
         <div className="pmeta"><div className="plogo">GRAVITY</div>{GIMNASIO.split("·")[1]?.trim()}</div>
       </div>
       <div className="pcampos">
-        <span>Fecha:</span><span>Abridor:</span><span>Modalidad: ☐ Liga ☐ Boulder Beats</span>
+        <span>Fecha:</span><span>Abridor:</span><span>Asignación:</span><span>Modalidad: ☐ Liga ☐ Boulder Beats</span>
       </div>
       <div className="preglas">{REGLAS.map((r) => <div key={r[0]}><b>{r[0]}</b><span>{r[1]}</span></div>)}</div>
       <div className="pfila">
@@ -36,11 +36,11 @@ function Frente({ nombre }: { nombre: string }) {
         </div>
       </div>
       <div className="pbloque">
-        <h3><i style={{ background: PH[2] }}>3</i>Boulders de la zona <small>Meta {META_BOULDERS} · el revisor es otro abridor · OK jefe si pasa de 4 m o es expuesto sobre 3 m</small></h3>
+        <h3><i style={{ background: PH[2] }}>3</i>Boulders de la zona <small>Liga {META.Liga / ZONAS.length} por zona · Boulder Beats {META["Boulder Beats"] / ZONAS.length} · revisor = otro abridor · OK jefe sobre 4 m o expuesto sobre 3 m</small></h3>
         <table className="ptabla">
           <thead>
             <tr>
-              <th rowSpan={2}>N°</th><th rowSpan={2}>Color</th><th rowSpan={2}>Altura</th>
+              <th rowSpan={2}>N°</th><th rowSpan={2}>Color</th><th rowSpan={2}>− / +</th><th rowSpan={2}>Altura</th>
               <th colSpan={ABRIDOR_CHECKS.length}>Abridor</th>
               <th rowSpan={2}>Revisor</th>
               <th colSpan={REVISION_CHECKS.length}>Revisión cruzada</th>
@@ -54,7 +54,7 @@ function Frente({ nombre }: { nombre: string }) {
           <tbody>
             {Array.from({ length: 10 }, (_, i) => (
               <tr key={i}>
-                <td className="c">{i + 1}</td><td /><td />
+                <td className="c">{i + 1}</td><td /><td /><td />
                 {ABRIDOR_CHECKS.map((x) => <td key={x.k} className="c"><Box /></td>)}
                 <td />
                 {REVISION_CHECKS.map((x) => <td key={x.k} className="c"><Box /></td>)}
@@ -94,7 +94,7 @@ function Reverso() {
           {COLORES.map((c) => (
             <tr key={c.c}>
               <td><span className="pchip" style={{ background: c.hex, color: c.ink }}>{c.c}</span></td>
-              <td><b>{c.v}</b></td><td>{c.nivel}</td><td className="palt">{altLabel(c)}</td><td>{c.evitar}</td>
+              <td><b>{c.v}</b><div style={{ fontSize: "7.4pt" }}>− {c.menos} · + {c.mas}</div></td><td>{c.nivel}</td><td className="palt">{altLabel(c)}</td><td>{c.evitar}</td>
             </tr>
           ))}
         </tbody>

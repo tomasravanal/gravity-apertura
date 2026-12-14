@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { api, fechaLarga, hoy } from "@/lib/cliente";
-import { COLORES, META_BOULDERS, ZONAS } from "@/lib/protocolo";
+import { COLORES, META, MEZCLA_BASE, ZONAS, type Modalidad } from "@/lib/protocolo";
+import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { colorDe, estadoBoulder, necesitaJefe, ordenBoulders, resumenZona, tonoEstado } from "@/lib/estado";
 import { zonaVacia, type Apertura, type Sesion, type Zona } from "@/lib/types";
 
-type Datos = { sesion: Sesion | null; aperturas: Apertura[]; id: string | null; zonas: Record<number, Zona> };
+type Datos = { sesion: Sesion | null; aperturas: Apertura[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null };
 
 export default function Panel() {
   const [d, setD] = useState<Datos | null>(null);
@@ -16,6 +17,8 @@ export default function Panel() {
   const [nueva, setNueva] = useState(false);
   const [fecha, setFecha] = useState(hoy());
   const [nombre, setNombre] = useState("");
+  const [modNueva, setModNueva] = useState<Modalidad>("Liga");
+  const [mezcla, setMezcla] = useState<Mezcla | null>(null);
 
   useEffect(() => { setId(new URLSearchParams(location.search).get("id")); }, []);
 
@@ -51,9 +54,19 @@ export default function Panel() {
   const reportes = res.flatMap(({ z, zona }) => Object.entries(zona.reportes || {}).filter(([, r]) => !r.resuelto).map(([rid, r]) => ({ z, rid, r })));
   const porAprobar = res.filter((x) => x.r.estado === "Por aprobar");
 
+  async function plan(body: Record<string, unknown>) {
+    if (!d?.id) return;
+    try {
+      const j = await api<{ plan: Plan }>("/api/plan", { method: "PATCH", body: JSON.stringify({ id: d.id, ...body }) });
+      setD((cur) => (cur ? { ...cur, plan: j.plan } : cur));
+    } catch (e) { setErr((e as Error).message); }
+  }
+  const mod: Modalidad = d?.plan?.modalidad || ap?.modalidad || "Liga";
+  const meta = totalPlan(d?.plan);
+
   async function crear() {
     try {
-      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre }) });
+      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNueva }) });
       setNueva(false); setNombre("");
       history.replaceState(null, "", `/?id=${j.apertura.id}`);
       setId(j.apertura.id);
@@ -68,7 +81,7 @@ export default function Panel() {
           <div>
             <h1>{ap ? <>Apertura del <b>{fechaLarga(ap.fecha)}</b></> : <>Apertura <b>por zona</b></>}</h1>
             <p className="lead">
-              {ap?.nombre ? `${ap.nombre}. ` : ""}Cada abridor lleva su zona con la tarjeta. Una zona queda lista para el público cuando todos sus boulders pasan la revisión cruzada y el jefe de abridores la aprueba.
+              {ap ? <><b>{mod}</b> · {meta} boulders. </> : null}{ap?.nombre ? `${ap.nombre}. ` : ""}Cada abridor lleva su zona con la tarjeta. Una zona queda lista para el público cuando todos sus boulders pasan la revisión cruzada y el jefe de abridores la aprueba.
             </p>
           </div>
           <div className="selap">
@@ -83,6 +96,7 @@ export default function Panel() {
         {jefe && nueva && (
           <div className="in sec fila" style={{ alignItems: "flex-end" }}>
             <div><label className="l" htmlFor="f">Fecha</label><input id="f" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
+            <div><label className="l" htmlFor="md">Modalidad</label><select id="md" value={modNueva} onChange={(e) => setModNueva(e.target.value as Modalidad)}><option value="Liga">Liga · {META.Liga} boulders</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]} boulders</option></select></div>
             <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="nm">Nombre (opcional)</label><input id="nm" value={nombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNombre(e.target.value)} /></div>
             <button className="btn pri" onClick={crear}>Crear</button>
           </div>
@@ -98,7 +112,7 @@ export default function Panel() {
           <div className="in kpis">
             <div className="kpi"><b>{listas}/{ZONAS.length}</b><span className="mut">zonas listas</span></div>
             <div className="kpi"><b>{aprob}/{total}</b><span className="mut">boulders aprobados</span></div>
-            <div className="kpi"><b>{ZONAS.length * META_BOULDERS}</b><span className="mut">meta de boulders ({META_BOULDERS} por zona)</span></div>
+            <div className="kpi"><b>{total}/{meta}</b><span className="mut">boulders abiertos · meta {mod}</span></div>
             <div className="kpi"><b style={{ color: pendJefe.length + reportes.length + porAprobar.length ? "var(--rojo)" : undefined }}>{pendJefe.length + reportes.length + porAprobar.length}</b><span className="mut">pendientes del jefe</span></div>
           </div>
         )}
@@ -120,7 +134,7 @@ export default function Panel() {
                       return <span key={i} title={`${b.n}. ${b.color || "sin color"} · ${r.est[i]}`} className={`dot ${r.est[i] === "Aprobado" ? "" : "hueco"}`} style={{ background: c?.hex || "var(--line)", borderColor: c?.hex || "var(--line)" }} />;
                     })}
                   </div>
-                  <div className="small mut">{r.aprobados}/{r.bs.length} aprobados{r.reportes ? ` · ${r.reportes} reporte${r.reportes > 1 ? "s" : ""}` : ""}</div>
+                  <div className="small mut">{r.bs.length}/{totalZona(d.plan, z.n)} boulders · {r.aprobados} aprobados{r.reportes ? ` · ${r.reportes} reporte${r.reportes > 1 ? "s" : ""}` : ""}</div>
                 </Link>
               ))}
             </div>
@@ -148,11 +162,99 @@ export default function Panel() {
         </section>
       )}
 
+      {d?.id && d.plan && (
+        <section className="band white" id="reparto">
+          <div className="in">
+            <h2>Reparto de boulders por zona</h2>
+            <p className="lead" style={{ marginTop: 0 }}>
+              Qué color y nivel le toca abrir a cada zona. Cada abridor ve su parte en su tarjeta. Un número en verde significa que ya hay un boulder abierto para ese cupo.
+              {jefe ? " Cambia cualquier número para ajustar el reparto." : ""}
+            </p>
+            <div className="scroll">
+              <table className="reparto">
+                <thead>
+                  <tr><th>Color y nivel</th>{ZONAS.map((z) => <th key={z.n}>{z.nombre.replace("Zona ", "Z")}</th>)}<th>Total</th></tr>
+                </thead>
+                <tbody>
+                  {CLAVES.map((k) => {
+                    const sl = deClave(k);
+                    const c = COLORES.find((x) => x.c === sl.color)!;
+                    const fila = ZONAS.map((z) => d.plan!.zonas[String(z.n)]?.[k] || 0);
+                    return (
+                      <tr key={k} className={sl.nivel === "+" ? "mas" : ""}>
+                        <td><span className="chipt" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(sl.nivel)}</span> <span className="mut small">{sl.nivel === "-" ? c.menos : c.mas}</span></td>
+                        {ZONAS.map((z, i) => {
+                          const v = fila[i];
+                          const zona = res.find((x) => x.z.n === z.n)?.zona;
+                          const hechos = zona ? Object.values(zona.boulders || {}).filter((b) => `${b.color}${b.nivel}` === k).length : 0;
+                          const ok = v > 0 && hechos >= v;
+                          return (
+                            <td key={z.n} className={`c ${ok ? "ok" : ""}`}>
+                              {jefe ? (
+                                <select aria-label={`${z.nombre} ${c.c} ${signo(sl.nivel)}`} value={v} onChange={(e) => plan({ accion: "celda", zona: String(z.n), clave: k, valor: Number(e.target.value) })}>
+                                  {Array.from({ length: Math.max(5, v + 1) }, (_, x) => <option key={x} value={x}>{x || "·"}</option>)}
+                                </select>
+                              ) : (v || "·")}
+                            </td>
+                          );
+                        })}
+                        <td className="c"><b>{fila.reduce((a, b) => a + b, 0)}</b></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr><td><b>Total por zona</b></td>{ZONAS.map((z) => <td key={z.n} className="c"><b>{totalZona(d.plan, z.n)}</b></td>)}<td className="c"><b>{meta}</b></td></tr>
+                </tfoot>
+              </table>
+            </div>
+            {meta !== META[mod] && <p className="aviso jefe">El reparto suma {meta} boulders y la meta de {mod} es {META[mod]}.</p>}
+            {jefe && (
+              <details className="sec" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && !mezcla) setMezcla(mezclaDe(d.plan)); }}>
+                <summary><b>Modalidad y reparto automático</b> <span className="mut small">Define cuántos de cada color y nivel quieres y la app los reparte entre las zonas, alternando − y +.</span></summary>
+                <div className="fila" style={{ marginTop: 12 }}>
+                  <label className="l" htmlFor="modap" style={{ margin: 0 }}>Modalidad de esta apertura</label>
+                  <select id="modap" style={{ width: "auto" }} value={mod} onChange={(e) => {
+                    const m = e.target.value as Modalidad;
+                    if (window.confirm(`¿Cambiar a ${m}? El reparto vuelve a la mezcla base de ${META[m]} boulders.`)) { plan({ accion: "modalidad", modalidad: m }); setMezcla(structuredClone(MEZCLA_BASE[m])); }
+                  }}>
+                    <option value="Liga">Liga · {META.Liga}</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]}</option>
+                  </select>
+                </div>
+                {mezcla && (
+                  <>
+                    <div className="mezclaed">
+                      {COLORES.map((c) => (
+                        <div key={c.c} className="mzr">
+                          <span className="chipt" style={{ background: c.hex, color: c.ink }}>{c.c}</span>
+                          {[0, 1].map((i) => (
+                            <label key={i} className="mzi">
+                              <span>{i ? "+" : "−"} <small className="mut">{i ? c.mas : c.menos}</small></span>
+                              <input type="number" min={0} max={40} inputMode="numeric" value={mezcla[c.c]?.[i] ?? 0}
+                                onChange={(e) => setMezcla((m) => { const n = structuredClone(m!); n[c.c] = n[c.c] || [0, 0]; n[c.c][i] = Math.max(0, Number(e.target.value) || 0); return n; })} />
+                            </label>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="fila" style={{ marginTop: 12 }}>
+                      <b>Total: {totalMezcla(mezcla)}</b><span className="mut small">meta {mod}: {META[mod]}</span>
+                      <button className="btn chico" onClick={() => setMezcla(structuredClone(MEZCLA_BASE[mod]))}>Volver a la mezcla base</button>
+                      <button className="btn pri" onClick={() => { if (window.confirm("¿Repartir de nuevo? Se reemplaza la tabla actual.")) plan({ accion: "repartir", mezcla }); }}>Repartir entre las zonas</button>
+                    </div>
+                  </>
+                )}
+              </details>
+            )}
+          </div>
+        </section>
+      )}
+
       {d?.id && (
         <section className="band">
           <div className="in">
             <h2>Mezcla de colores en el gimnasio</h2>
-            <p className="lead" style={{ marginTop: 0 }}>Cuántos boulders hay de cada color sumando todas las zonas, para equilibrar los niveles.</p>
+            <p className="lead" style={{ marginTop: 0 }}>Boulders ya abiertos de cada color sumando todas las zonas.</p>
             <div className="sec mezcla">
               {COLORES.map((c) => {
                 const max = Math.max(1, ...COLORES.map((x) => conteo[x.c] || 0));

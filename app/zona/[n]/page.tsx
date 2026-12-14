@@ -6,9 +6,10 @@ import { Barra } from "@/components/Barra";
 import { Campo } from "@/components/Campo";
 import { api, fechaLarga } from "@/lib/cliente";
 import {
-  ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, META_BOULDERS, PREPARAR, REGLAS, REVISION_CHECKS, ZONAS, altLabel,
+  ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, ZONAS, altLabel,
 } from "@/lib/protocolo";
 import { alturaInfo, colorDe, estadoBoulder, mismo, necesitaJefe, ordenBoulders, resumenZona, tonoEstado } from "@/lib/estado";
+import { cobertura, nombreSlot, signo, slotsZona, type Plan } from "@/lib/plan";
 import { zonaVacia, type Apertura, type Boulder, type Op, type Sesion, type Zona } from "@/lib/types";
 
 const PH = ["#8BCB4C", "#d8b81a", "#375B9A", "#DD4236", "#8645A6", "#231F20"];
@@ -38,6 +39,7 @@ export default function ZonaPage() {
   const [s, setS] = useState<Sesion | null>(null);
   const [ap, setAp] = useState<Apertura | null>(null);
   const [z, setZ] = useState<Zona | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [toast, setToast] = useState("");
   const [rep, setRep] = useState("");
   const pend = useRef(0);
@@ -47,9 +49,9 @@ export default function ZonaPage() {
   const cargar = useCallback(async () => {
     if (!id || pend.current) return;
     try {
-      const j = await api<{ sesion: Sesion; apertura: Apertura; zona: Zona }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
+      const j = await api<{ sesion: Sesion; apertura: Apertura; zona: Zona; plan: Plan }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
       if (pend.current) return;
-      setS(j.sesion); setAp(j.apertura); setZ(j.zona);
+      setS(j.sesion); setAp(j.apertura); setZ(j.zona); setPlan(j.plan);
     } catch (e) { setToast((e as Error).message); }
   }, [id, n]);
 
@@ -85,11 +87,16 @@ export default function ZonaPage() {
   const bs = ordenBoulders(z);
   const yo = s.name;
   const soyAbridor = z.abridor && mismo(z.abridor, yo);
+  const slots = slotsZona(plan, n);
+  const cub = cobertura(slots, bs.map(([, b]) => b));
+  const meta = slots.length;
+  const modalidad = plan?.modalidad || ap?.modalidad || "Liga";
 
   const agregar = () => {
     const sig = bs.reduce((m, [, b]) => Math.max(m, b.n), 0) + 1;
+    const libre = slots.find((_, i) => !cub[i]);
     const b: Boulder = {
-      n: sig, color: "", altura: "", linea: "", abridor: z.abridor || yo, abridorChecks: {}, revisor: "", revChecks: {},
+      n: sig, color: libre?.color || "", nivel: libre?.nivel || "", altura: "", linea: "", abridor: z.abridor || yo, abridorChecks: {}, revisor: "", revChecks: {},
       expuesto: false, okJefe: false, obs: "", createdAt: new Date().toISOString(),
     };
     const id2 = uid();
@@ -107,7 +114,7 @@ export default function ZonaPage() {
             <h1>Tarjeta de <b>{zinfo.nombre}</b></h1>
             <span className={`pill ${tonoEstado[r.estado]}`} style={{ fontSize: 16 }}>{r.estado} · {Math.round(r.progreso * 100)}%</span>
           </div>
-          <p className="lead">{ap ? `Apertura del ${fechaLarga(ap.fecha)}${ap.nombre ? ` · ${ap.nombre}` : ""}.` : ""} Meta: {META_BOULDERS} boulders, nunca por sobre la seguridad ni la calidad.</p>
+          <p className="lead">{ap ? `Apertura del ${fechaLarga(ap.fecha)}${ap.nombre ? ` · ${ap.nombre}` : ""}.` : ""} {modalidad}: {meta} boulders en esta zona, nunca por sobre la seguridad ni la calidad.</p>
           <div className="meta">
             <div>
               <label className="l" htmlFor="ab">Abridor responsable</label>
@@ -117,10 +124,8 @@ export default function ZonaPage() {
               </div>
             </div>
             <div>
-              <label className="l" htmlFor="mod">Modalidad</label>
-              <select id="mod" value={z.modalidad} onChange={(e) => set(["modalidad"], e.target.value)}>
-                <option>Liga</option><option>Boulder Beats</option>
-              </select>
+              <span className="l">Modalidad</span>
+              <div style={{ fontSize: 18, fontWeight: 600, paddingTop: 8 }}>{modalidad} <span className="mut small">{modalidad === "Liga" ? "· cada boulder dentro de su zona" : "· se pueden cruzar líneas entre zonas"}</span></div>
             </div>
           </div>
           <div className="rules">{REGLAS.map((x) => <div className="rule" key={x[0]}><b>{x[0]}</b><span>{x[1]}</span></div>)}</div>
@@ -150,8 +155,19 @@ export default function ZonaPage() {
           <section className="sec" id="boulders">
             <header>
               <span className="num" style={{ background: PH[2] }}>3</span><h3>Boulders de la zona</h3>
-              <small>{r.aprobados}/{bs.length} aprobados · meta {META_BOULDERS}</small>
+              <small>{r.aprobados}/{bs.length} aprobados · meta {meta}</small>
             </header>
+            <div className="box" style={{ marginBottom: 12 }}>
+              <b>Te toca abrir hoy</b> <span className="mut small">· {cub.filter(Boolean).length} de {meta} listos</span>
+              <div className="asig">
+                {slots.map((sl, i) => {
+                  const c = colorDe(sl.color)!;
+                  return <span key={i} className={`slot ${cub[i] ? "ok" : ""}`} style={{ background: c.hex, color: c.ink }}>{cub[i] ? "✓ " : ""}{c.c} {signo(sl.nivel)} <small>{sl.nivel === "-" ? c.menos : c.mas}</small></span>;
+                })}
+                {!slots.length && <span className="mut">El jefe todavía no asigna boulders a esta zona.</span>}
+              </div>
+              <p className="small mut" style={{ margin: "8px 0 0" }}>{NIVELES_NOTA}</p>
+            </div>
             <p className="mut small" style={{ margin: "0 0 4px" }}>
               Quien abre marca su parte y pide revisión. Otro abridor revisa y aprueba. Si el boulder supera 4 m o tiene una posición expuesta sobre 3 m, además lo aprueba el jefe.
             </p>
@@ -163,7 +179,7 @@ export default function ZonaPage() {
               />
             ))}
             <div className="fila" style={{ marginTop: 14 }}>
-              <button className="btn pri" onClick={agregar}>Agregar boulder {bs.length + 1}</button>
+              <button className="btn pri" onClick={agregar}>Agregar boulder {bs.length + 1}{slots.find((_, i) => !cub[i]) ? ` · ${nombreSlot(slots.find((_, i) => !cub[i])!)}` : ""}</button>
             </div>
           </section>
 
@@ -214,6 +230,7 @@ export default function ZonaPage() {
                     <Req ok={bs.length > 0 && r.aprobados === bs.length} t={`Todos los boulders aprobados (${r.aprobados}/${bs.length})`} />
                     <Req ok={r.cierreOk} t="Cierre completo" />
                     <Req ok={r.reportes === 0} t="Sin reportes abiertos" />
+                    <li className="mut">{cub.every(Boolean) ? "✓" : "·"} Asignación del día cubierta ({cub.filter(Boolean).length}/{meta}). Es una referencia, no bloquea.</li>
                   </ul>
                 )}
                 <p className="small mut" style={{ margin: "6px 0 0" }}>Si alguien cambia algo después de aprobada, la zona vuelve a quedar pendiente.</p>
@@ -254,7 +271,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del }: {
       onToggle={(ev) => setAbierto((ev.currentTarget as HTMLDetailsElement).open)}>
       <summary>
         <b>Boulder {b.n}</b>
-        {c && <span className="pill" style={{ background: c.hex, color: c.ink }}>{c.c} · {c.v}</span>}
+        {c && <span className="pill" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(b.nivel)} · {b.nivel === "-" ? c.menos : b.nivel === "+" ? c.mas : c.v}</span>}
         <span className={`pill ${tonoEstado[e]}`}>{e === "Aprobado" ? "Aprobado" : e === "Abriendo" ? "No habilitado · abriendo" : e === "Por revisar" ? "No habilitado · por revisar" : e === "Falta jefe" ? "No habilitado · falta OK del jefe" : "Bloqueado"}</span>
         {b.linea && !abierto && <span className="mut small">{b.linea}</span>}
         <span className="flecha" />
@@ -266,6 +283,14 @@ function BoulderCard({ bid, b, yo, jefe, set, del }: {
             {COLORES.map((x) => (
               <button key={x.c} className={`chip ${b.color === x.c ? "on" : ""}`} style={{ background: x.hex, color: x.ink }}
                 onClick={() => set(["color"], b.color === x.c ? "" : x.c)} aria-pressed={b.color === x.c}>{x.c}</button>
+            ))}
+          </div>
+          <h4 style={{ marginTop: 10 }}>Nivel dentro del color</h4>
+          <div className="niv" role="group" aria-label="Nivel">
+            {(["-", "+"] as const).map((nv) => (
+              <button key={nv} className={b.nivel === nv ? "on" : ""} aria-pressed={b.nivel === nv} onClick={() => set(["nivel"], b.nivel === nv ? "" : nv)}>
+                {signo(nv)} {c ? <small style={{ fontWeight: 500 }}>{nv === "-" ? c.menos : c.mas}</small> : null}
+              </button>
             ))}
           </div>
           <div className="fila" style={{ marginTop: 10, flexWrap: "nowrap" }}>

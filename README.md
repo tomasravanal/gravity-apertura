@@ -12,6 +12,7 @@ Plataforma web para seguir el protocolo de apertura de boulders **por zona** en 
   4. Cierre de la zona
   5. Reportes de daños y riesgos
   6. Aprobación del jefe: solo con todo lo anterior completo
+- **Reparto por zona** (en el panel): tabla de color y nivel (− y +) por zona. Al crear la apertura se elige la modalidad (Liga 64 o Boulder Beats 80 boulders) y la app reparte una mezcla base alternando niveles entre zonas. El jefe cambia cualquier número de la tabla o define la mezcla y vuelve a repartir. Cada abridor ve en su tarjeta lo que le toca abrir.
 - **Guía de criterios** (`/guia`): colores, grados V, alturas, caídas, Liga y Boulder Beats, colores que no van juntos.
 - **Tarjetas imprimibles** (`/imprimir`): una tarjeta A4 doble faz por zona, de respaldo en papel.
 
@@ -19,7 +20,7 @@ Todo se guarda online y se actualiza solo cada pocos segundos, así el jefe ve e
 
 ### Reglas que la app hace cumplir
 - Un boulder no queda **Aprobado** si el revisor es la misma persona que lo abrió.
-- Si la altura supera el máximo del color, el boulder queda **Bloqueado** (verde 3 m, amarillo y azul 3,5 m, rojo 4 m).
+- Si la altura supera el máximo del color, el boulder queda **Bloqueado** (verde 3 m; amarillo, azul y rojo 3,5 m).
 - Morado, negro y rosado sobre 4 m, o cualquier posición expuesta sobre 3 m, necesitan el **OK del jefe**.
 - Si se cambia el color, la altura o la exposición de un boulder ya revisado, la revisión se reinicia.
 - Si se cambia algo en una zona ya aprobada, la zona vuelve a quedar pendiente.
@@ -29,7 +30,7 @@ Todo se guarda online y se actualiza solo cada pocos segundos, así el jefe ve e
 Se entra con nombre y PIN. Hay dos PIN: uno para abridores y otro para el jefe de abridores. El nombre que escribe cada uno es el que queda en los registros.
 
 ## Cambiar textos, zonas o colores
-Todo el contenido del protocolo está en **`lib/protocolo.ts`**: reglas, checklists, colores, alturas, nombres de las zonas y meta de boulders. Al cambiarlo, se actualizan la app y las tarjetas imprimibles.
+Todo el contenido del protocolo está en **`lib/protocolo.ts`**: reglas, checklists, colores y sus niveles, alturas, nombres de las zonas, metas por modalidad y mezcla base. Al cambiarlo, se actualizan la app y las tarjetas imprimibles.
 
 ## Publicar en Vercel (una vez)
 

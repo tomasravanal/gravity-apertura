@@ -97,3 +97,11 @@ export function lecturaVotos(v: Votos) {
   if (v.dificil / t > 0.5) return "Los escaladores lo sienten difícil para su nivel";
   return null;
 }
+
+export function estrellasDe(todos: Record<string, number> | undefined, zona: number | string, bid: string) {
+  const suma = todos?.[`${zona}:${bid}:estrellas`] || 0;
+  const n = todos?.[`${zona}:${bid}:nest`] || 0;
+  return { n, prom: n ? suma / n : 0 };
+}
+export const MIN_ESTRELLAS = 3; // votos mínimos para entrar al ranking
+export const fmtEstrellas = (x: number) => x.toFixed(1).replace(".", ",");

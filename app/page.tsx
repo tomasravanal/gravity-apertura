@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { api, fechaLarga, hoy } from "@/lib/cliente";
 import { useCambios } from "@/lib/sync";
+import { ListaRanking, armarRanking } from "@/components/Ranking";
 import { COLORES, META, MEZCLA_BASE, ZONAS, type Modalidad } from "@/lib/protocolo";
 import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
@@ -252,6 +253,23 @@ export default function Panel() {
           </div>
         </section>
       )}
+
+      {d?.id && (() => {
+        const rk = armarRanking(d.id, Object.fromEntries(res.map(({ z, zona }) => [z.n, zona])), d.votos);
+        return (
+          <section className="band white">
+            <div className="in">
+              <div className="top">
+                <div>
+                  <h2>Ranking de boulders</h2>
+                  <p className="lead" style={{ marginTop: 0 }}>Promedio de estrellas que dejan los escaladores desde el QR (mínimo 3 votos). La versión pública, sin login, está en <a href="/ranking" target="_blank">/ranking</a>: ideal para una pantalla en la recepción.</p>
+                </div>
+              </div>
+              {rk.length ? <ListaRanking filas={rk} max={10} /> : <p className="mut">Todavía ningún boulder tiene 3 votos con estrellas.</p>}
+            </div>
+          </section>
+        );
+      })()}
 
       {d?.id && (() => {
         const filas = res.flatMap(({ z, zona }) => ordenBoulders(zona).map(([bid, b]) => ({ z, b, v: votosDe(d.votos, z.n, bid) })))

@@ -183,3 +183,15 @@ details.sec>summary{cursor:pointer}
 .votar{background:var(--card);border-radius:24px;padding:24px;width:min(460px,100%);display:grid;gap:14px;margin-top:4vh}
 .vhead{display:flex;justify-content:space-between;align-items:center;border-radius:14px;padding:12px 16px;font-size:18px}
 .vhead b{font-size:24px}
+.estrellas{display:flex;justify-content:center;gap:4px}
+.estrellas button{font-size:46px;line-height:1;background:none;border:0;cursor:pointer;color:var(--line);padding:2px 4px;min-width:52px;min-height:56px}
+.estrellas button.on{color:#f2b705}
+.estrellas button:disabled{cursor:default}
+.stars{color:#f2b705;letter-spacing:1px;white-space:nowrap}
+.rank{display:grid;gap:10px;margin-top:16px}
+.rk{display:grid;grid-template-columns:44px 64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px}
+.rk .pos{font-size:26px;font-weight:800;text-align:center}
+.rk .mini{width:64px;height:64px;border-radius:10px;object-fit:cover;background:var(--line)}
+.rk .sw2{width:64px;height:64px;border-radius:10px}
+.rk .nota{text-align:right}
+.rk .nota b{display:block;font-size:22px}

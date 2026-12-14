@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   const ap = ((await get<Apertura[]>(K.aperturas)) || []).find((a) => a.id === id);
   if (!ap) return new Response("Apertura inexistente", { status: 404 });
   const [zs, votos] = await Promise.all([mget(ZONAS.map((z) => K.zona(id, z.n))), hgetall(K.votos(id))]);
-  const cab = ["Apertura", "Modalidad", "Zona", "Código", "Color", "Nivel", "Grado", "Altura (m)", "Expuesta >3 m", "OK jefe", "Ubicación", "Abridor", "Revisor", "Estado", "Terminado", "Revisado", "Aprobado", "Votos fácil", "Votos justo", "Votos difícil", "Observaciones", "Aprobación zona"];
+  const cab = ["Apertura", "Modalidad", "Zona", "Código", "Color", "Nivel", "Grado", "Altura (m)", "Expuesta >3 m", "OK jefe", "Ubicación", "Abridor", "Revisor", "Estado", "Terminado", "Revisado", "Aprobado", "Votos fácil", "Votos justo", "Votos difícil", "Estrellas (promedio)", "Votos estrellas", "Observaciones", "Aprobación zona"];
   const filas: string[][] = [cab];
   zs.forEach((z0, i) => {
     const z = z0 as Zona | null;
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
         ap.fecha, ap.modalidad || "Liga", ZONAS[i].nombre, codigo(n, b.n), b.color, b.nivel === "+" ? "+" : b.nivel === "-" ? "−" : "",
         c ? (b.nivel === "+" ? c.mas : b.nivel === "-" ? c.menos : c.v) : "", b.altura, b.expuesto ? "Sí" : "", b.okJefe ? "Sí" : alturaInfo(b).jefe ? "Pendiente" : "",
         b.linea, b.abridor, b.revisor, estadoBoulder(b), hora(b.t?.terminado), hora(b.t?.revisado), hora(b.t?.aprobado),
-        String(g("facil")), String(g("justo")), String(g("dificil")), b.obs, z?.jefe?.aprobado ? `${z.jefe.por} ${hora(z.jefe.at)}` : "",
+        String(g("facil")), String(g("justo")), String(g("dificil")), g("nest") ? (g("estrellas") / g("nest")).toFixed(1).replace(".", ",") : "", String(g("nest")), b.obs, z?.jefe?.aprobado ? `${z.jefe.por} ${hora(z.jefe.at)}` : "",
       ]);
     }
   });

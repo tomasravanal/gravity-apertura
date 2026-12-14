@@ -4,7 +4,7 @@ import { Barra } from "@/components/Barra";
 import { api } from "@/lib/cliente";
 import type { Sesion } from "@/lib/types";
 
-type Fila = { nombre: string; boulders: number; porColor: Record<string, number>; aprobados: number; revisados: number; votos: { facil: number; justo: number; dificil: number } };
+type Fila = { nombre: string; boulders: number; porColor: Record<string, number>; aprobados: number; revisados: number; votos: { facil: number; justo: number; dificil: number }; estrellas: number; nest: number };
 type Datos = { sesion: Sesion; lista: string[]; aperturas: number; filas: Fila[] };
 
 export default function Equipo() {
@@ -30,16 +30,17 @@ export default function Equipo() {
         <div className="in">
           <div className="scroll">
             <table className="tabla">
-              <thead><tr><th>Abridor</th><th>Boulders</th><th>Aprobados</th><th>Revisó</th><th>Colores y niveles</th><th>Votos fácil / justo / difícil</th></tr></thead>
+              <thead><tr><th>Abridor</th><th>Boulders</th><th>Aprobados</th><th>Revisó</th><th>Colores y niveles</th><th>Votos fácil / justo / difícil</th><th>Estrellas</th></tr></thead>
               <tbody>
                 {d?.filas.map((f) => (
                   <tr key={f.nombre}>
                     <td><b>{f.nombre}</b></td><td>{f.boulders}</td><td>{f.aprobados}</td><td>{f.revisados}</td>
                     <td className="small">{Object.entries(f.porColor).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(" · ") || <span className="mut">—</span>}</td>
                     <td className="small">{f.votos.facil + f.votos.justo + f.votos.dificil ? `${f.votos.facil} / ${f.votos.justo} / ${f.votos.dificil}` : <span className="mut">—</span>}</td>
+                    <td className="small">{f.nest ? <><b>{(f.estrellas / f.nest).toFixed(1).replace(".", ",")}</b> <span className="stars">★</span> <span className="mut">({f.nest})</span></> : <span className="mut">—</span>}</td>
                   </tr>
                 ))}
-                {d && !d.filas.length && <tr><td colSpan={6} className="mut">Aún no hay boulders registrados.</td></tr>}
+                {d && !d.filas.length && <tr><td colSpan={7} className="mut">Aún no hay boulders registrados.</td></tr>}
               </tbody>
             </table>
           </div>

@@ -5,7 +5,7 @@ import type { Apertura, Zona } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-type Fila = { nombre: string; boulders: number; porColor: Record<string, number>; aprobados: number; revisados: number; votos: { facil: number; justo: number; dificil: number } };
+type Fila = { nombre: string; boulders: number; porColor: Record<string, number>; aprobados: number; revisados: number; votos: { facil: number; justo: number; dificil: number }; estrellas: number; nest: number };
 
 // GET: lista del equipo y lo que abrió cada abridor en todas las aperturas
 export async function GET() {
@@ -13,7 +13,7 @@ export async function GET() {
   const lista = (await get<string[]>(K.abridores)) || [];
   const aps = (await get<Apertura[]>(K.aperturas)) || [];
   const filas: Record<string, Fila> = {};
-  const fila = (n: string) => (filas[n.toLowerCase()] ||= { nombre: n, boulders: 0, porColor: {}, aprobados: 0, revisados: 0, votos: { facil: 0, justo: 0, dificil: 0 } });
+  const fila = (n: string) => (filas[n.toLowerCase()] ||= { nombre: n, boulders: 0, porColor: {}, aprobados: 0, revisados: 0, votos: { facil: 0, justo: 0, dificil: 0 }, estrellas: 0, nest: 0 });
   for (const ap of aps.slice(0, 24)) {
     const [zs, votos] = await Promise.all([mget(ZONAS.map((z) => K.zona(ap.id, z.n))), hgetall(K.votos(ap.id))]);
     zs.forEach((z0, i) => {
@@ -26,6 +26,8 @@ export async function GET() {
           f.porColor[k] = (f.porColor[k] || 0) + 1;
           if (b.t?.aprobado) f.aprobados++;
           for (const v of ["facil", "justo", "dificil"] as const) f.votos[v] += votos[`${ZONAS[i].n}:${bid}:${v}`] || 0;
+          f.estrellas += votos[`${ZONAS[i].n}:${bid}:estrellas`] || 0;
+          f.nest += votos[`${ZONAS[i].n}:${bid}:nest`] || 0;
         }
         if (b.revisor) fila(b.revisor).revisados++;
       }

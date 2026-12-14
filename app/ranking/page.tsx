@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { K, get, hgetall, mget } from "@/lib/store";
+import { ZONAS } from "@/lib/protocolo";
+import { MIN_ESTRELLAS } from "@/lib/estado";
+import { ListaRanking, armarRanking } from "@/components/Ranking";
+import type { Apertura, Zona } from "@/lib/types";
+import { COLORES } from "@/lib/protocolo";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Ranking de boulders · Gravity" };
+
+// Ranking público de la apertura más reciente (o de ?id=)
+export default async function Ranking({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  const { id: pid } = await searchParams;
+  const lista = (await get<Apertura[]>(K.aperturas)) || [];
+  const ap = lista.find((a) => a.id === pid) || lista[0];
+  let filas: ReturnType<typeof armarRanking> = [];
+  if (ap) {
+    const [zs, votos] = await Promise.all([mget(ZONAS.map((z) => K.zona(ap.id, z.n))), hgetall(K.votos(ap.id))]);
+    filas = armarRanking(ap.id, Object.fromEntries(ZONAS.map((z, i) => [z.n, zs[i] as Zona | null])), votos);
+  }
+  const fecha = ap ? new Date(ap.fecha + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
+  return (
+    <main style={{ minHeight: "100vh", background: "var(--dark)", color: "#fff" }}>
+      <div className="band">
+        <div className="in" style={{ maxWidth: 760 }}>
+          <div className="anillo" style={{ maxWidth: 260 }}>{COLORES.map((c) => <i key={c.c} style={{ background: c.hex }} />)}</div>
+          <div style={{ letterSpacing: 4, fontWeight: 600, fontSize: 14, marginTop: 10 }}>GRAVITY</div>
+          <h1 style={{ marginTop: 8 }}>Los boulders <b>favoritos</b></h1>
+          <p style={{ opacity: 0.8, margin: "8px 0 0" }}>
+            {ap ? `Apertura del ${fecha}. ` : ""}Según las estrellas que dejan los escaladores desde el QR de cada chapa. Entra al ranking con {MIN_ESTRELLAS} votos o más.
+          </p>
+          <div style={{ color: "var(--ink)" }}>
+            {filas.length ? <ListaRanking filas={filas} max={20} /> : <p className="sec">Todavía no hay boulders con {MIN_ESTRELLAS} votos. ¡Escanea el QR de tu boulder favorito y vota!</p>}
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

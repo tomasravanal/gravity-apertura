@@ -9,7 +9,7 @@ import { comprimir, useCambios } from "@/lib/sync";
 import {
   ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, ZONAS, altLabel,
 } from "@/lib/protocolo";
-import { alturaInfo, codigo, colorDe, estadoBoulder, lecturaVotos, mismo, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
+import { alturaInfo, codigo, estrellasDe, fmtEstrellas, colorDe, estadoBoulder, lecturaVotos, mismo, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { cobertura, nombreSlot, signo, slotsZona, type Plan } from "@/lib/plan";
 import { zonaVacia, type Apertura, type Boulder, type Op, type Sesion, type Zona } from "@/lib/types";
 
@@ -229,7 +229,7 @@ export default function ZonaPage() {
             </p>
             {!r.prepOk && <div className="aviso mal">Termina la preparación de la zona antes de instalar.</div>}
             {bs.map(([bid, b]) => (
-              <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} ap={id!} zona={n} votos={votosDe(votos, n, bid)}
+              <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} ap={id!} zona={n} votos={votosDe(votos, n, bid)} estrellas={estrellasDe(votos, n, bid)}
                 avisar={setToast} recargar={cargar}
                 set={(p, v) => set(["boulders", bid, ...p], v)}
                 del={() => { if (window.confirm?.(`¿Borrar el boulder ${b.n}?`) !== false) guardar([{ op: "del", path: ["boulders", bid] }]); }}
@@ -322,10 +322,10 @@ function Req({ ok, t }: { ok: boolean; t: string }) {
   return <li style={{ color: ok ? undefined : "var(--rojo)" }}>{ok ? "✓ " : "✗ "}{t}</li>;
 }
 
-function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, avisar, recargar }: {
+function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, avisar, recargar }: {
   bid: string; b: Boulder; yo: string; jefe: boolean;
   set: (p: string[], v: unknown) => void; del: () => void;
-  ap: string; zona: number; votos: { facil: number; justo: number; dificil: number };
+  ap: string; zona: number; votos: { facil: number; justo: number; dificil: number }; estrellas: { n: number; prom: number };
   avisar: (t: string) => void; recargar: () => void;
 }) {
   const [subiendo, setSubiendo] = useState(false);
@@ -447,7 +447,8 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, avisar, reca
         </div>
         <div className="col">
           <h4>Lo que dicen los escaladores</h4>
-          {totalVotos ? (
+          {estrellas.n > 0 && <p style={{ margin: "2px 0 6px" }}><b>{fmtEstrellas(estrellas.prom)}</b> <span className="stars">{"★".repeat(Math.round(estrellas.prom))}{"☆".repeat(5 - Math.round(estrellas.prom))}</span> <span className="mut small">({estrellas.n} votos)</span></p>}
+          {totalVotos || estrellas.n ? (
             <>
               <div className="votos">
                 {([["facil", "Fácil", "#8BCB4C"], ["justo", "Justo", "#375B9A"], ["dificil", "Difícil", "#DD4236"]] as const).map(([k, t, c]) => (

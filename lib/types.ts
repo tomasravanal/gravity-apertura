@@ -28,7 +28,7 @@ export type Reporte = { texto: string; autor: string; at: string; resuelto: bool
 export type Zona = {
   abridor: string; // texto para mostrar (nombres separados por coma)
   abridores?: string[]; // quienes abren la zona (puede ser más de uno)
-  modalidad: "Liga" | "Boulder Beats";
+  modalidad: string;
   prep: Flags;
   boulders: Record<string, Boulder>;
   cierre: Flags;
@@ -41,7 +41,9 @@ export type Zona = {
 
 export type Borrada = Apertura & { borradaAt: string; por: string; boulders: number };
 export type Apertura = {
-  id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string;
+  id: string; fecha: string; nombre: string; modalidad?: string; createdAt: string;
+  meta?: number; // boulders de la modalidad al crearla (aperturas antiguas: Liga 64, Boulder Beats 80)
+  modalidadRegla?: string;
   gym?: string; // gimnasio (aperturas antiguas: el de por defecto)
   zonasDef?: ZonaDef[]; // zonas del gimnasio al crear la apertura
   zonas?: Record<string, string | string[]>; // quiénes abren cada zona (antes: un solo nombre)

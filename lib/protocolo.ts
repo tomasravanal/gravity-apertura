@@ -5,13 +5,13 @@
 export const GIMNASIO = "Gravity · Sala de boulder Mall Sport";
 
 
-export type Modalidad = "Liga" | "Boulder Beats";
+export type Modalidad = string; // nombre de la modalidad (cada gimnasio define las suyas)
 
 // Total de boulders por apertura según la modalidad
-export const META: Record<Modalidad, number> = { Liga: 64, "Boulder Beats": 80 };
+export const META: Record<string, number> = { Liga: 64, "Boulder Beats": 80 };
 
 // Mezcla propuesta por color y nivel (− y +). El jefe la ajusta en cada apertura.
-export const MEZCLA_BASE: Record<Modalidad, Record<string, [number, number]>> = {
+export const MEZCLA_BASE: Record<string, Record<string, [number, number]>> = {
   Liga: { Verde: [4, 4], Amarillo: [5, 5], Azul: [6, 6], Rojo: [6, 6], Morado: [5, 5], Negro: [4, 4], Rosado: [2, 2] },
   "Boulder Beats": { Verde: [5, 5], Amarillo: [6, 6], Azul: [7, 7], Rojo: [8, 8], Morado: [6, 6], Negro: [5, 5], Rosado: [3, 3] },
 };

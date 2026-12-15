@@ -5,7 +5,9 @@ import { GIMNASIO } from "./protocolo";
 export type ZonaDef = { n: number; l: string; nombre: string }; // n: número interno, l: código corto (A, B…)
 // nombre: texto que ve el cliente ("Presas {nombre}"); hex2: segundo color opcional para presas bicolor
 export type PresaDef = { id: string; nombre: string; hex: string; hex2?: string };
-export type Gimnasio = { id: string; nombre: string; zonas: ZonaDef[]; presas: PresaDef[]; createdAt?: string };
+// Modalidad de apertura: nombre, cuántos boulders en total y una regla corta opcional
+export type ModalidadDef = { nombre: string; boulders: number; regla?: string };
+export type Gimnasio = { id: string; nombre: string; zonas: ZonaDef[]; presas: PresaDef[]; modalidades?: ModalidadDef[]; createdAt?: string };
 
 export const GYM_DEFECTO = "gravity";
 export const MAX_ZONAS = 20;
@@ -28,7 +30,17 @@ export const PRESAS_BASE: PresaDef[] = [
   { id: "Café", nombre: "café", hex: "#87563A" },
   { id: "Madera", nombre: "de madera", hex: "#C9A36B" },
 ];
-export const GYM_BASE: Gimnasio = { id: GYM_DEFECTO, nombre: GIMNASIO, zonas: ZONAS_BASE, presas: PRESAS_BASE };
+export const MODALIDADES_BASE: ModalidadDef[] = [
+  { nombre: "Liga", boulders: 64, regla: "Cada boulder dentro de su zona" },
+  { nombre: "Boulder Beats", boulders: 80, regla: "Se pueden cruzar líneas entre zonas" },
+];
+export const GYM_BASE: Gimnasio = { id: GYM_DEFECTO, nombre: GIMNASIO, zonas: ZONAS_BASE, presas: PRESAS_BASE, modalidades: MODALIDADES_BASE };
+export const modalidadesDe = (g?: { modalidades?: ModalidadDef[] } | null) => (g?.modalidades?.length ? g.modalidades : MODALIDADES_BASE);
+// Meta y regla de la modalidad de una apertura (aperturas antiguas: Liga 64 / Boulder Beats 80)
+export const metaDe = (ap?: { modalidad?: string; meta?: number } | null) =>
+  ap?.meta || MODALIDADES_BASE.find((m) => m.nombre === ap?.modalidad)?.boulders || 64;
+export const reglaDe = (ap?: { modalidad?: string; modalidadRegla?: string; meta?: number } | null) =>
+  ap?.modalidadRegla ?? (ap?.meta ? "" : MODALIDADES_BASE.find((m) => m.nombre === (ap?.modalidad || "Liga"))?.regla || "");
 
 // Texto legible sobre un color: negro o blanco según el brillo del fondo
 export function tinta(hex: string) {

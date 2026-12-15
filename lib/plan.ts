@@ -1,4 +1,4 @@
-import { COLORES, MEZCLA_BASE, type Modalidad } from "./protocolo";
+import { COLORES, META, MEZCLA_BASE, type Modalidad } from "./protocolo";
 import { ZONAS_BASE, type ZonaDef } from "./gimnasio";
 import type { Boulder } from "./types";
 
@@ -65,8 +65,23 @@ export function aConteo(zonas: Record<string, Slot[]>): Record<string, Conteo> {
   return out;
 }
 
-export function planBase(modalidad: Modalidad, mezcla?: Mezcla, giro = 0, zonasDef: ZonaDef[] = ZONAS_BASE): Plan {
-  return { modalidad, giro, zonas: aConteo(repartir(mezcla || (structuredClone(MEZCLA_BASE[modalidad]) as Mezcla), giro, zonasDef)) };
+// Mezcla base para cualquier total: usa las de 64 y 80 si coinciden, y si no, reparte el total
+// con las mismas proporciones por color (mitad −, mitad +)
+export function mezclaPara(total: number): Mezcla {
+  const exacta = Object.values(MEZCLA_BASE).find((m) => totalMezcla(m as Mezcla) === total);
+  if (exacta) return structuredClone(exacta) as Mezcla;
+  const base = MEZCLA_BASE.Liga as Mezcla, t0 = totalMezcla(base);
+  const cs = Object.entries(base).map(([c, [a, b]]) => { const x = ((a + b) * total) / t0; return { c, k: Math.floor(x), r: x - Math.floor(x) }; });
+  let falta = total - cs.reduce((s, x) => s + x.k, 0);
+  [...cs].sort((a, b) => b.r - a.r).forEach((x) => { if (falta > 0) { x.k++; falta--; } });
+  const m: Mezcla = {};
+  for (const { c, k } of cs) m[c] = [Math.floor(k / 2), k - Math.floor(k / 2)];
+  return m;
+}
+
+export function planBase(modalidad: Modalidad, mezcla?: Mezcla, giro = 0, zonasDef: ZonaDef[] = ZONAS_BASE, total?: number): Plan {
+  const t = total || META[modalidad] || 64;
+  return { modalidad, giro, zonas: aConteo(repartir(mezcla || mezclaPara(t), giro, zonasDef)) };
 }
 
 // Lista de cupos de una zona, en orden de dificultad

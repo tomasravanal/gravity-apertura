@@ -1,6 +1,6 @@
 import { K, get, hgetall, mget, set } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
-import { gymDe, zonasDe } from "@/lib/gimnasio";
+import { gymDe, metaDe, zonasDe } from "@/lib/gimnasio";
 import { gymActual } from "@/lib/gimnasios";
 import { codigo, estrellasDe, lecturaVotos, mismo, MIN_ESTRELLAS, votosDe } from "@/lib/estado";
 import { totalPlan, planBase, type Plan } from "@/lib/plan";
@@ -58,7 +58,7 @@ export async function GET() {
   const aperturas: ResAp[] = aps.map((a, i) => {
     const zdef = zonasDe(a);
     const o = inicio[i];
-    const plan = (vals[o] as Plan) || planBase(a.modalidad || "Liga", undefined, 0, zdef);
+    const plan = (vals[o] as Plan) || planBase(a.modalidad || "Liga", undefined, 0, zdef, metaDe(a));
     const nota = (vals[o + 1] as Nota) || null;
     const zs = vals.slice(o + 2, o + 2 + zdef.length) as (Zona | null)[];
     const votos = votosL[i];

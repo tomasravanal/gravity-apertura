@@ -2,7 +2,8 @@ import { K, get, set, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { CLAVES, planBase, type Mezcla, type Plan } from "@/lib/plan";
 import { COLORES, type Modalidad } from "@/lib/protocolo";
-import { gymDe, zonaN, zonasDe } from "@/lib/gimnasio";
+import { gymDe, metaDe, modalidadesDe, zonaN, zonasDe } from "@/lib/gimnasio";
+import { gymPorId, listarGyms } from "@/lib/gimnasios";
 import type { Apertura } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ type Body =
   | { id: string; accion: "repartir"; mezcla: Mezcla }
   | { id: string; accion: "modalidad"; modalidad: Modalidad };
 
-const entero = (v: unknown) => Math.max(0, Math.min(40, Math.round(Number(v) || 0)));
+const entero = (v: unknown) => Math.max(0, Math.min(250, Math.round(Number(v) || 0)));
 
 // El jefe edita el reparto de boulders de una apertura
 export async function PATCH(req: Request) {
@@ -28,10 +29,11 @@ export async function PATCH(req: Request) {
   const zdef = zonasDe(ap);
   try {
     if (b.accion === "modalidad") {
-      if (b.modalidad !== "Liga" && b.modalidad !== "Boulder Beats") return json({ error: "Modalidad inválida." }, 400);
-      const plan = planBase(b.modalidad, undefined, giro, zdef);
+      const md = modalidadesDe(gymPorId(await listarGyms(), gymDe(ap))).find((m) => m.nombre === b.modalidad);
+      if (!md) return json({ error: "Esa modalidad no existe en este gimnasio." }, 400);
+      const plan = planBase(md.nombre, undefined, giro, zdef, md.boulders);
       await set(key, plan);
-      await set(K.aperturas, lista.map((a) => (a.id === ap.id ? { ...a, modalidad: b.modalidad } : a)));
+      await set(K.aperturas, lista.map((a) => (a.id === ap.id ? { ...a, modalidad: md.nombre, meta: md.boulders, modalidadRegla: md.regla || "" } : a)));
       await tocar(ap.id);
       return json({ plan });
     }
@@ -45,7 +47,7 @@ export async function PATCH(req: Request) {
     if (b.accion === "celda") {
       if (!zonaN(zdef, b.zona) || !CLAVES.includes(b.clave)) return json({ error: "Celda inválida." }, 400);
       const plan = await update<Plan>(key, (cur) => {
-        const p = cur || planBase(ap.modalidad || "Liga", undefined, giro, zdef);
+        const p = cur || planBase(ap.modalidad || "Liga", undefined, giro, zdef, metaDe(ap));
         p.zonas[String(b.zona)] = { ...(p.zonas[String(b.zona)] || {}), [b.clave]: entero(b.valor) };
         return p;
       });

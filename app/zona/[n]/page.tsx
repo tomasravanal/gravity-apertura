@@ -7,7 +7,7 @@ import { Campo } from "@/components/Campo";
 import { ElegirPersonas } from "@/components/EquipoApertura";
 import { api, fechaLarga } from "@/lib/cliente";
 import { comprimir, useCambios } from "@/lib/sync";
-import { PRESAS_BASE, ZONAS_BASE, estiloPresa, fondoPresa, presaEn, textoPresa, zonaN, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
+import { PRESAS_BASE, ZONAS_BASE, reglaDe, estiloPresa, fondoPresa, presaEn, textoPresa, zonaN, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import {
   ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, altLabel,
 } from "@/lib/protocolo";
@@ -193,7 +193,7 @@ export default function ZonaPage() {
             </div>
             <div>
               <span className="l">Modalidad</span>
-              <div style={{ fontSize: 18, fontWeight: 600, paddingTop: 8 }}>{modalidad} <span className="mut small">{modalidad === "Liga" ? "· cada boulder dentro de su zona" : "· se pueden cruzar líneas entre zonas"}</span></div>
+              <div style={{ fontSize: 18, fontWeight: 600, paddingTop: 8 }}>{modalidad} {reglaDe(ap) && <span className="mut small">· {reglaDe(ap).charAt(0).toLowerCase() + reglaDe(ap).slice(1)}</span>}</div>
             </div>
           </div>
           <div className="rules">{REGLAS.map((x) => <div className="rule" key={x[0]}><b>{x[0]}</b><span>{x[1]}</span></div>)}</div>

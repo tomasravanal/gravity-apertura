@@ -1,7 +1,7 @@
 import { K, get, hgetall, mget, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { aplicar } from "@/lib/ops";
-import { gymDe, zonaN, zonasDe, MAX_ZONAS } from "@/lib/gimnasio";
+import { gymDe, metaDe, zonaN, zonasDe, MAX_ZONAS } from "@/lib/gimnasio";
 import { gymPorId, listarGyms } from "@/lib/gimnasios";
 import { plantel } from "@/lib/usuarios";
 import { abridoresAp, participa, zonaVacia, type Apertura, type Op, type Zona } from "@/lib/types";
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   if (!zonaN(zonasDe(ap), n)) return json({ error: "Zona inexistente." }, 404);
   const gym = gymPorId(gyms, gymDe(ap));
   return json({
-    sesion: s, apertura: ap, zonasDef: zonasDe(ap), presas: gym.presas, gymNombre: gym.nombre, plan: (p as Plan) || planBase(ap.modalidad || "Liga", undefined, 0, zonasDe(ap)),
+    sesion: s, apertura: ap, zonasDef: zonasDe(ap), presas: gym.presas, gymNombre: gym.nombre, plan: (p as Plan) || planBase(ap.modalidad || "Liga", undefined, 0, zonasDe(ap), metaDe(ap)),
     zona: { ...zonaVacia(), ...((z as Zona) || {}) }, votos, v: Number(v || 0), plantel: equipo,
   });
 }

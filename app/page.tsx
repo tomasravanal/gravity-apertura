@@ -7,14 +7,14 @@ import { Fecha } from "@/components/Fecha";
 import { useCambios } from "@/lib/sync";
 import { ListaRanking, armarRanking } from "@/components/Ranking";
 import { EquipoApertura, equipoDe, equipoInicial, type Eq } from "@/components/EquipoApertura";
-import { COLORES, META, MEZCLA_BASE, type Modalidad } from "@/lib/protocolo";
-import { ZONAS_BASE, elegirGym, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
-import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
+import { COLORES, type Modalidad } from "@/lib/protocolo";
+import { MODALIDADES_BASE, ZONAS_BASE, elegirGym, metaDe, type ModalidadDef, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
+import { CLAVES, deClave, mezclaDe, mezclaPara, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { nombres, participantes, zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
 
-type GymLite = { id: string; nombre: string; zonas: ZonaDef[] };
-type Datos = { sesion: Sesion | null; gimnasios?: GymLite[]; gym?: string; presas?: PresaDef[]; zonasDef?: ZonaDef[]; aperturas: Apertura[]; papelera?: Borrada[]; plantel?: string[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
+type GymLite = { id: string; nombre: string; zonas: ZonaDef[]; modalidades?: ModalidadDef[] };
+type Datos = { sesion: Sesion | null; gimnasios?: GymLite[]; gym?: string; presas?: PresaDef[]; modalidades?: ModalidadDef[]; zonasDef?: ZonaDef[]; aperturas: Apertura[]; papelera?: Borrada[]; plantel?: string[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
 
 export default function Panel() {
   const [d, setD] = useState<Datos | null>(null);
@@ -47,6 +47,8 @@ export default function Panel() {
   const ZONAS = d?.zonasDef?.length ? d.zonasDef : ZONAS_BASE;
   const gymAct = d?.gimnasios?.find((g) => g.id === d.gym);
   const zonasNueva = d?.gimnasios?.find((g) => g.id === (gymNueva || d?.gym))?.zonas || ZONAS;
+  const modsNueva = d?.gimnasios?.find((g) => g.id === (gymNueva || d?.gym))?.modalidades || d?.modalidades || MODALIDADES_BASE;
+  const modNuevaOk = modsNueva.some((m) => m.nombre === modNueva) ? modNueva : modsNueva[0]?.nombre || "";
   const res = useMemo(() => {
     if (!d?.id) return [];
     const ZONAS = d.zonasDef?.length ? d.zonasDef : ZONAS_BASE;
@@ -80,10 +82,14 @@ export default function Panel() {
   }
   const mod: Modalidad = d?.plan?.modalidad || ap?.modalidad || "Liga";
   const meta = totalPlan(d?.plan);
+  const mods = d?.modalidades || MODALIDADES_BASE;
+  // meta de la modalidad: la guardada en la apertura o, si se cambió, la del gimnasio
+  const metaMod = ap && ap.modalidad === mod ? metaDe(ap) : mods.find((m) => m.nombre === mod)?.boulders || metaDe(ap);
+  const opcionesMod = mods.some((m) => m.nombre === mod) ? mods : [{ nombre: mod, boulders: metaMod }, ...mods];
 
   async function crear() {
     try {
-      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNueva, gym: gymNueva || d?.gym, ...eqNueva }) });
+      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNuevaOk, gym: gymNueva || d?.gym, ...eqNueva }) });
       setNueva(false); setNombre("");
       if (gymNueva && gymNueva !== d?.gym) elegirGym(gymNueva);
       history.replaceState(null, "", `/?id=${j.apertura.id}`);
@@ -129,7 +135,7 @@ export default function Panel() {
           <div className="in sec fila" style={{ alignItems: "flex-end" }}>
             {(d?.gimnasios?.length || 0) > 1 && <div><label className="l" htmlFor="gn">Gimnasio</label><select id="gn" value={gymNueva || d?.gym} onChange={(e) => { setGymNueva(e.target.value); setEqNueva({ zonas: {}, apoyo: [] }); }}>{d?.gimnasios?.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}</select></div>}
             <div><label className="l" htmlFor="f">Fecha</label><Fecha id="f" value={fecha} onChange={setFecha} /></div>
-            <div><label className="l" htmlFor="md">Modalidad</label><select id="md" value={modNueva} onChange={(e) => setModNueva(e.target.value as Modalidad)}><option value="Liga">Liga · {META.Liga} boulders</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]} boulders</option></select></div>
+            <div><label className="l" htmlFor="md">Modalidad</label><select id="md" value={modNuevaOk} onChange={(e) => setModNueva(e.target.value as Modalidad)}>{modsNueva.map((m) => <option key={m.nombre} value={m.nombre}>{m.nombre} · {m.boulders} boulders</option>)}</select></div>
             <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="nm">Nombre (opcional)</label><input id="nm" value={nombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNombre(e.target.value)} /></div>
           </div>
         )}
@@ -205,7 +211,7 @@ export default function Panel() {
               {res.map(({ z, zona, r }) => (
                 <Link key={z.n} href={`/zona/${z.n}?id=${encodeURIComponent(d.id!)}`} className="zc">
                   <div className="h"><b>{z.nombre}</b><span className={`pill ${tonoEstado[r.estado]}`}>{r.estado}</span></div>
-                  <div className="mut small">{zona.abridor ? `Abre ${zona.abridor}` : "Sin abridor asignado"} · {zona.modalidad}</div>
+                  <div className="mut small">{zona.abridor ? `Abre ${zona.abridor}` : "Sin abridor asignado"} · {mod}</div>
                   <div className="prog"><i style={{ width: `${Math.round(r.progreso * 100)}%` }} /></div>
                   <div className="dots" aria-label="Boulders de la zona">
                     {r.bs.map((b, i) => {
@@ -288,17 +294,17 @@ export default function Panel() {
                 </tfoot>
               </table>
             </div>
-            {meta !== META[mod] && <p className="aviso jefe">El reparto suma {meta} boulders y la meta de {mod} es {META[mod]}.</p>}
+            {meta !== metaMod && <p className="aviso jefe">El reparto suma {meta} boulders y la meta de {mod} es {metaMod}.</p>}
             {jefe && (
               <details className="sec" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open && !mezcla) setMezcla(mezclaDe(d.plan)); }}>
                 <summary><b>Modalidad y reparto automático</b> <span className="mut small">Define cuántos de cada color y nivel quieres y la app los reparte entre las zonas, alternando − y +.</span></summary>
                 <div className="fila" style={{ marginTop: 12 }}>
                   <label className="l" htmlFor="modap" style={{ margin: 0 }}>Modalidad de esta apertura</label>
                   <select id="modap" style={{ width: "auto" }} value={mod} onChange={(e) => {
-                    const m = e.target.value as Modalidad;
-                    if (window.confirm(`¿Cambiar a ${m}? El reparto vuelve a la mezcla base de ${META[m]} boulders.`)) { plan({ accion: "modalidad", modalidad: m }); setMezcla(structuredClone(MEZCLA_BASE[m])); }
+                    const m = opcionesMod.find((x) => x.nombre === e.target.value);
+                    if (m && window.confirm(`¿Cambiar a ${m.nombre}? El reparto vuelve a la mezcla base de ${m.boulders} boulders.`)) { plan({ accion: "modalidad", modalidad: m.nombre }); setMezcla(mezclaPara(m.boulders)); }
                   }}>
-                    <option value="Liga">Liga · {META.Liga}</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]}</option>
+                    {opcionesMod.map((m) => <option key={m.nombre} value={m.nombre}>{m.nombre} · {m.boulders}</option>)}
                   </select>
                 </div>
                 {mezcla && (
@@ -310,7 +316,7 @@ export default function Panel() {
                           {[0, 1].map((i) => (
                             <label key={i} className="mzi">
                               <span>{i ? "+" : "−"} <small className="mut">{i ? c.mas : c.menos}</small></span>
-                              <input type="number" min={0} max={40} inputMode="numeric" value={mezcla[c.c]?.[i] ?? 0}
+                              <input type="number" min={0} max={250} inputMode="numeric" value={mezcla[c.c]?.[i] ?? 0}
                                 onChange={(e) => setMezcla((m) => { const n = structuredClone(m!); n[c.c] = n[c.c] || [0, 0]; n[c.c][i] = Math.max(0, Number(e.target.value) || 0); return n; })} />
                             </label>
                           ))}
@@ -318,8 +324,8 @@ export default function Panel() {
                       ))}
                     </div>
                     <div className="fila" style={{ marginTop: 12 }}>
-                      <b>Total: {totalMezcla(mezcla)}</b><span className="mut small">meta {mod}: {META[mod]}</span>
-                      <button className="btn chico" onClick={() => setMezcla(structuredClone(MEZCLA_BASE[mod]))}>Volver a la mezcla base</button>
+                      <b>Total: {totalMezcla(mezcla)}</b><span className="mut small">meta {mod}: {metaMod}</span>
+                      <button className="btn chico" onClick={() => setMezcla(mezclaPara(metaMod))}>Volver a la mezcla base</button>
                       <button className="btn pri" onClick={() => { if (window.confirm("¿Repartir de nuevo? Se reemplaza la tabla actual.")) plan({ accion: "repartir", mezcla }); }}>Repartir entre las zonas</button>
                     </div>
                   </>

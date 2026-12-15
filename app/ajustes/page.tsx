@@ -3,18 +3,20 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Barra } from "@/components/Barra";
 import { api } from "@/lib/cliente";
-import { PRESAS_BASE, bordePresa, estiloPresa, fondoPresa, type Gimnasio } from "@/lib/gimnasio";
+import { MODALIDADES_BASE, PRESAS_BASE, modalidadesDe, bordePresa, estiloPresa, fondoPresa, type Gimnasio } from "@/lib/gimnasio";
 import type { Sesion } from "@/lib/types";
 
 type ZonaEd = { l: string; nombre: string };
 type PresaEd = { id?: string; nombre: string; hex: string; hex2?: string };
-type Ed = { id?: string; nombre: string; zonas: ZonaEd[]; presas: PresaEd[] };
+type ModEd = { nombre: string; boulders: number | ""; regla?: string };
+type Ed = { id?: string; nombre: string; zonas: ZonaEd[]; presas: PresaEd[]; modalidades: ModEd[] };
 
 const LETRAS = "ABCDEFGHIJKLMNOPQRST";
 const nuevo = (): Ed => ({
   nombre: "",
   zonas: LETRAS.slice(0, 8).split("").map((l) => ({ l, nombre: `Zona ${l}` })),
   presas: PRESAS_BASE.map(({ nombre, hex }) => ({ nombre, hex })),
+  modalidades: MODALIDADES_BASE.map((m) => ({ ...m })),
 });
 
 // Distancia simple entre colores para avisar si dos presas se confunden
@@ -61,7 +63,7 @@ export default function Ajustes() {
       <header className="band">
         <div className="in">
           <h1><b>Ajustes</b> de gimnasios</h1>
-          <p className="lead">Cada gimnasio tiene su nombre, sus zonas, sus colores de presas y su propio QR para clientes. Al crear una apertura eliges el gimnasio y todo se configura solo.</p>
+          <p className="lead">Cada gimnasio tiene su nombre, sus zonas, sus colores de presas, sus modalidades y su propio QR para clientes. Al crear una apertura eliges el gimnasio y todo se configura solo.</p>
           {!ed && <button className="btn pri" style={{ marginTop: 14 }} onClick={() => { setEd(nuevo()); setOk(""); }}>Agregar gimnasio</button>}
           {ok && <p className="aviso bien">{ok}</p>}
           {err && <p className="aviso mal">{err}</p>}
@@ -77,7 +79,7 @@ export default function Ajustes() {
                   <div className="gym-top">
                     <div>
                       <h3>{g.nombre}</h3>
-                      <p className="mut small" style={{ margin: "2px 0 8px" }}>{g.zonas.length} zonas · {g.presas.length} colores de presas</p>
+                      <p className="mut small" style={{ margin: "2px 0 8px" }}>{g.zonas.length} zonas · {g.presas.length} colores de presas · {modalidadesDe(g).map((m) => `${m.nombre} ${m.boulders}`).join(" · ")}</p>
                       <div className="tipos">{g.zonas.map((z) => <span key={z.n} className="pill gris">{z.nombre}</span>)}</div>
                       <div className="presas-mini">{g.presas.map((p) => <span key={p.id} title={`Presas ${p.nombre}`} style={{ background: fondoPresa(p), boxShadow: bordePresa(p) }} />)}</div>
                     </div>
@@ -87,7 +89,7 @@ export default function Ajustes() {
                     </div>
                   </div>
                   <div className="fila" style={{ marginTop: 12 }}>
-                    <button className="btn pri chico" onClick={() => { setEd({ id: g.id, nombre: g.nombre, zonas: g.zonas.map(({ l, nombre }) => ({ l, nombre })), presas: g.presas.map((p) => ({ ...p })) }); setOk(""); }}>Editar</button>
+                    <button className="btn pri chico" onClick={() => { setEd({ id: g.id, nombre: g.nombre, zonas: g.zonas.map(({ l, nombre }) => ({ l, nombre })), presas: g.presas.map((p) => ({ ...p })), modalidades: modalidadesDe(g).map((m) => ({ ...m })) }); setOk(""); }}>Editar</button>
                     <a className="btn chico" href={`/chapas?g=${g.id}`}>Imprimir cartel QR</a>
                     {gyms.length > 1 && (borrar === g.id
                       ? <button className="btn peligro chico" onClick={() => eliminar(g.id)}>Confirmar: eliminar</button>
@@ -110,6 +112,7 @@ function Editor({ ed, setEd, guardar, cancelar }: { ed: Ed; setEd: (e: Ed) => vo
     const p = ed.presas[i];
     return ed.presas.filter((q, j) => j !== i && dist(q.hex, p.hex) < 60 && (!q.hex2 === !p.hex2) && (!p.hex2 || dist(q.hex2!, p.hex2) < 60)).map((q) => q.nombre);
   };
+  const modal = (i: number, c: Partial<ModEd>) => setEd({ ...ed, modalidades: ed.modalidades.map((m, j) => (j === i ? { ...m, ...c } : m)) });
   const cantidad = (n: number) => {
     const zonas = Array.from({ length: n }, (_, i) => ed.zonas[i] || { l: LETRAS[i], nombre: `Zona ${LETRAS[i]}` });
     setEd({ ...ed, zonas });
@@ -160,7 +163,20 @@ function Editor({ ed, setEd, guardar, cancelar }: { ed: Ed; setEd: (e: Ed) => vo
         })}
       </div>
       <button type="button" className="btn chico" style={{ marginTop: 10 }} onClick={() => setEd({ ...ed, presas: [...ed.presas, { nombre: "", hex: "#888888" }] })}>Agregar color</button>
-      {ed.id && <p className="aviso jefe" style={{ marginTop: 16 }}>Si cambias el nombre o el código de las zonas, también se actualiza en las aperturas de este gimnasio que tienen la misma cantidad de zonas. Si cambias la cantidad, solo aplica a las aperturas nuevas.</p>}
+      <h3 style={{ marginTop: 22 }}>Modalidades</h3>
+      <p className="mut small" style={{ margin: "4px 0 10px" }}>Las que puedes elegir al crear una apertura en este gimnasio. La cantidad de boulders es la meta total y la app la reparte entre las zonas. La regla es opcional y se muestra en la tarjeta de zona.</p>
+      <div className="mods-ed">
+        {ed.modalidades.map((m, i) => (
+          <div key={i} className="med">
+            <input aria-label="Nombre de la modalidad" value={m.nombre} placeholder="Ej.: Liga" onChange={(e) => modal(i, { nombre: e.target.value })} />
+            <label className="med-n"><input type="number" min={1} max={500} inputMode="numeric" aria-label="Cantidad de boulders" value={m.boulders} onChange={(e) => modal(i, { boulders: e.target.value === "" ? "" : Math.max(0, Math.round(Number(e.target.value))) })} /><span className="mut small">boulders</span></label>
+            <input aria-label="Regla (opcional)" value={m.regla || ""} placeholder="Regla (opcional): ej. cada boulder dentro de su zona" onChange={(e) => modal(i, { regla: e.target.value })} />
+            {ed.modalidades.length > 1 && <button type="button" className="btn chico" aria-label={`Quitar ${m.nombre}`} onClick={() => setEd({ ...ed, modalidades: ed.modalidades.filter((_, j) => j !== i) })}>Quitar</button>}
+          </div>
+        ))}
+      </div>
+      <button type="button" className="btn chico" style={{ marginTop: 10 }} onClick={() => setEd({ ...ed, modalidades: [...ed.modalidades, { nombre: "", boulders: "" }] })}>Agregar modalidad</button>
+      {ed.id && <p className="aviso jefe" style={{ marginTop: 16 }}>Las aperturas ya creadas conservan su modalidad y su meta aunque cambies o borres modalidades aquí. Si cambias el nombre o el código de las zonas, también se actualiza en las aperturas de este gimnasio que tienen la misma cantidad de zonas. Si cambias la cantidad, solo aplica a las aperturas nuevas.</p>}
       <div className="fila" style={{ marginTop: 16 }}>
         <button className="btn pri" onClick={guardar}>Guardar gimnasio</button>
         <button className="btn" onClick={cancelar}>Cancelar</button>

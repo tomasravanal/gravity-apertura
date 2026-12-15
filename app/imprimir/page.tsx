@@ -4,8 +4,9 @@ import { BotonImprimir } from "@/components/BotonImprimir";
 import { Icono } from "@/components/Icono";
 import { sesion } from "@/lib/servidor";
 import { gymActual } from "@/lib/gimnasios";
+import { modalidadesDe, type ModalidadDef } from "@/lib/gimnasio";
 import {
-  ABRIDOR_CHECKS, ALTURA_NOTA, CAIDAS, CIERRE, COLORES, DURANTE, META, MODALIDADES, PARES, PREPARAR,
+  ABRIDOR_CHECKS, ALTURA_NOTA, CAIDAS, CIERRE, COLORES, DURANTE, MODALIDADES, PARES, PREPARAR,
   REGLAS, REVISION_CHECKS, altLabel,
 } from "@/lib/protocolo";
 import "./print.css";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 const PH = ["#8BCB4C", "#d8b81a", "#375B9A", "#DD4236", "#8645A6", "#231F20"];
 const Box = () => <span className="pbox" />;
 
-function Frente({ nombre, nz, gym }: { nombre: string; nz: number; gym: string }) {
+function Frente({ nombre, nz, gym, mods }: { nombre: string; nz: number; gym: string; mods: ModalidadDef[] }) {
   return (
     <section className="hoja">
       <div className="ptop">
@@ -23,7 +24,7 @@ function Frente({ nombre, nz, gym }: { nombre: string; nz: number; gym: string }
         <div className="pmeta"><div className="plogo">GRAVITY</div>{gym}</div>
       </div>
       <div className="pcampos">
-        <span>Fecha:</span><span>Abridor:</span><span>Asignación:</span><span>Modalidad: ☐ Liga ☐ Boulder Beats</span>
+        <span>Fecha:</span><span>Abridor:</span><span>Asignación:</span><span>Modalidad: {mods.map((m) => `☐ ${m.nombre}`).join(" ")}</span>
       </div>
       <div className="preglas">{REGLAS.map((r) => <div key={r[0]}><b>{r[0]}</b><span>{r[1]}</span></div>)}</div>
       <div className="pfila">
@@ -37,7 +38,7 @@ function Frente({ nombre, nz, gym }: { nombre: string; nz: number; gym: string }
         </div>
       </div>
       <div className="pbloque">
-        <h3><i style={{ background: PH[2] }}>3</i>Boulders de la zona <small>Liga ~{Math.round(META.Liga / nz)} por zona · Boulder Beats ~{Math.round(META["Boulder Beats"] / nz)} · revisor = otro abridor · OK jefe sobre 4 m o expuesto sobre 3 m</small></h3>
+        <h3><i style={{ background: PH[2] }}>3</i>Boulders de la zona <small>{mods.map((m) => `${m.nombre} ~${Math.round(m.boulders / nz)}`).join(" · ")} por zona · revisor = otro abridor · OK jefe sobre 4 m o expuesto sobre 3 m</small></h3>
         <table className="ptabla">
           <thead>
             <tr>
@@ -84,7 +85,7 @@ function Frente({ nombre, nz, gym }: { nombre: string; nz: number; gym: string }
   );
 }
 
-function Reverso() {
+function Reverso({ mods }: { mods: ModalidadDef[] }) {
   return (
     <section className="hoja">
       <div className="ptop"><h1>Criterios <b>rápidos</b></h1><div className="pmeta"><div className="plogo">GRAVITY</div>Reverso de la tarjeta de zona</div></div>
@@ -107,9 +108,10 @@ function Reverso() {
       </div>
       <div className="pfila" style={{ marginTop: "5mm" }}>
         <div>
-          {MODALIDADES.map((m) => (
-            <div className="pmod" key={m.n}><b>{m.n}</b><ul>{m.items.slice(0, 3).map((t) => <li key={t}>{t}</li>)}</ul></div>
-          ))}
+          {mods.map((m) => {
+            const items = MODALIDADES.find((x) => x.n === m.nombre)?.items.slice(0, 3) || (m.regla ? [m.regla] : []);
+            return <div className="pmod" key={m.nombre}><b>{m.nombre} · {m.boulders}</b>{items.length > 0 && <ul>{items.map((t) => <li key={t}>{t}</li>)}</ul>}</div>;
+          })}
         </div>
         <div>
           <h2>No juntar estos colores</h2>
@@ -145,7 +147,7 @@ export default async function Imprimir({ searchParams }: { searchParams: Promise
       </div>
       <div className="hojas">
         {zonas.map((x) => (
-          <div key={x.n}><Frente nombre={x.nombre} nz={ZONAS.length} gym={gym.nombre} /><Reverso /></div>
+          <div key={x.n}><Frente nombre={x.nombre} nz={ZONAS.length} gym={gym.nombre} mods={modalidadesDe(gym)} /><Reverso mods={modalidadesDe(gym)} /></div>
         ))}
       </div>
     </>

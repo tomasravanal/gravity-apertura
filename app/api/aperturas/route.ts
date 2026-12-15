@@ -1,7 +1,7 @@
 import { K, del, get, hgetall, incr, mget, set, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { plantel as leerPlantel } from "@/lib/usuarios";
-import { gymDe, zonasDe, type ZonaDef } from "@/lib/gimnasio";
+import { gymDe, metaDe, modalidadesDe, zonasDe, type ZonaDef } from "@/lib/gimnasio";
 import { gymActual, gymPorId, listarGyms } from "@/lib/gimnasios";
 import { nombres, textoAbridores, zonaVacia, type Apertura, type Borrada, type Zona } from "@/lib/types";
 import { planBase, type Plan } from "@/lib/plan";
@@ -16,12 +16,12 @@ export async function GET(req: Request) {
   // Solo las aperturas del gimnasio elegido
   const gym = await gymActual(gyms);
   const lista = ((lista0 as Apertura[]) || []).filter((a) => gymDe(a) === gym.id);
-  const gimnasios = gyms.map((g) => ({ id: g.id, nombre: g.nombre, zonas: g.zonas }));
+  const gimnasios = gyms.map((g) => ({ id: g.id, nombre: g.nombre, zonas: g.zonas, modalidades: modalidadesDe(g) }));
   const jefe = s?.r === "jefe";
   const papelera = jefe ? ((pap0 as Borrada[]) || []).filter((a) => gymDe(a) === gym.id) : [];
   const plantel = jefe ? (plan0 as string[]) || [] : [];
   const id = pid && lista.some((a) => a.id === pid) ? pid : lista[0]?.id;
-  const base = { sesion: s, gimnasios, gym: gym.id, presas: gym.presas, aperturas: lista, papelera, plantel };
+  const base = { sesion: s, gimnasios, gym: gym.id, presas: gym.presas, modalidades: modalidadesDe(gym), aperturas: lista, papelera, plantel };
   if (!id) return json({ ...base, id: null, zonasDef: gym.zonas, zonas: {}, plan: null, votos: {}, v: 0 });
   const ap = lista.find((a) => a.id === id);
   const zdef = zonasDe(ap);
@@ -36,7 +36,7 @@ export async function GET(req: Request) {
       return [z.n, resto];
     })
   );
-  return json({ ...base, id, zonasDef: zdef, zonas, plan: (p as Plan) || planBase(ap?.modalidad || "Liga", undefined, 0, zdef), votos, v: Number(v || 0) });
+  return json({ ...base, id, zonasDef: zdef, zonas, plan: (p as Plan) || planBase(ap?.modalidad || "Liga", undefined, 0, zdef, metaDe(ap)), votos, v: Number(v || 0) });
 }
 
 // POST: el jefe crea una apertura nueva
@@ -46,7 +46,9 @@ export async function POST(req: Request) {
   const { fecha, nombre, modalidad: mod, zonas, apoyo, gym: gid } = (await req.json().catch(() => ({}))) as { fecha?: string; nombre?: string; modalidad?: string; zonas?: unknown; apoyo?: unknown; gym?: string };
   const gyms = await listarGyms();
   const gym = gid ? gymPorId(gyms, gid) : await gymActual(gyms);
-  const modalidad = mod === "Boulder Beats" ? "Boulder Beats" : "Liga";
+  const mods = modalidadesDe(gym);
+  const md = mods.find((m) => m.nombre === mod) || mods[0];
+  const modalidad = md.nombre;
   if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return json({ error: "Fecha inválida." }, 400);
   const [l0, p0] = await mget([K.aperturas, K.papelera]);
   const lista = (l0 as Apertura[]) || [];
@@ -54,10 +56,10 @@ export async function POST(req: Request) {
   let id = fecha;
   let k = 2;
   while (usados.some((a) => a.id === id)) id = `${fecha}-${k++}`;
-  const ap: Apertura = { id, fecha, nombre: String(nombre || "").slice(0, 60), modalidad, gym: gym.id, zonasDef: gym.zonas, createdAt: new Date().toISOString(), ...limpiarEquipo(zonas, apoyo, gym.zonas, await leerPlantel()) };
+  const ap: Apertura = { id, fecha, nombre: String(nombre || "").slice(0, 60), modalidad, gym: gym.id, zonasDef: gym.zonas, createdAt: new Date().toISOString(), meta: md.boulders, modalidadRegla: md.regla || "", ...limpiarEquipo(zonas, apoyo, gym.zonas, await leerPlantel()) };
   const nueva = ordenar([ap, ...lista]);
   // el giro rota el reparto en cada apertura nueva
-  await set(K.plan(id), planBase(modalidad, undefined, lista.filter((a) => gymDe(a) === gym.id).length, gym.zonas));
+  await set(K.plan(id), planBase(modalidad, undefined, lista.filter((a) => gymDe(a) === gym.id).length, gym.zonas, md.boulders));
   await set(K.aperturas, nueva);
   await asignar(id, {}, ap.zonas || {}, gym.zonas);
   await incr(K.versionLista);

@@ -1,7 +1,7 @@
 import { K, get, set } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { listarGyms } from "@/lib/gimnasios";
-import { MAX_ZONAS, gymDe, slug, type Gimnasio, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
+import { MAX_ZONAS, gymDe, slug, type Gimnasio, type PresaDef, type ZonaDef, type ModalidadDef } from "@/lib/gimnasio";
 import type { Apertura, Borrada } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET() {
 export async function PUT(req: Request) {
   const s = await sesion();
   if (s?.r !== "jefe") return json({ error: "Solo los administradores configuran gimnasios." }, 403);
-  const b = (await req.json().catch(() => ({}))) as { id?: string; nombre?: string; zonas?: { l?: string; nombre?: string }[]; presas?: { id?: string; nombre?: string; hex?: string; hex2?: string }[] };
+  const b = (await req.json().catch(() => ({}))) as { id?: string; nombre?: string; zonas?: { l?: string; nombre?: string }[]; presas?: { id?: string; nombre?: string; hex?: string; hex2?: string }[]; modalidades?: { nombre?: string; boulders?: unknown; regla?: string }[] };
   const nombre = txt(b.nombre, 60);
   if (!nombre) return json({ error: "Escribe el nombre del gimnasio." }, 400);
   const zonasIn = Array.isArray(b.zonas) ? b.zonas : [];
@@ -43,11 +43,23 @@ export async function PUT(req: Request) {
   }
   if (new Set(presas.map((p) => p.nombre.toLowerCase())).size !== presas.length) return json({ error: "Hay textos de presas repetidos." }, 400);
 
+  const modsIn = Array.isArray(b.modalidades) ? b.modalidades : [];
+  if (!modsIn.length || modsIn.length > 30) return json({ error: "Agrega entre 1 y 30 modalidades." }, 400);
+  const modalidades: ModalidadDef[] = [];
+  for (const m of modsIn) {
+    const nom = txt(m.nombre, 30), nb = Math.round(Number(m.boulders));
+    if (!nom) return json({ error: "Cada modalidad necesita un nombre." }, 400);
+    if (!(nb >= 1 && nb <= 500)) return json({ error: `La cantidad de boulders de «${nom}» debe estar entre 1 y 500.` }, 400);
+    const regla = txt(m.regla, 80);
+    modalidades.push(regla ? { nombre: nom, boulders: nb, regla } : { nombre: nom, boulders: nb });
+  }
+  if (new Set(modalidades.map((m) => m.nombre.toLowerCase())).size !== modalidades.length) return json({ error: "Hay modalidades con el mismo nombre." }, 400);
+
   const lista = await listarGyms();
   const existe = b.id ? lista.find((g) => g.id === b.id) : undefined;
   let id = existe?.id || slug(nombre);
   if (!existe) { const base = id; let k = 2; while (lista.some((g) => g.id === id)) id = `${base}-${k++}`; }
-  const gym: Gimnasio = { id, nombre, zonas, presas, createdAt: existe?.createdAt || new Date().toISOString() };
+  const gym: Gimnasio = { id, nombre, zonas, presas, modalidades, createdAt: existe?.createdAt || new Date().toISOString() };
   await set(K.gimnasios, existe ? lista.map((g) => (g.id === id ? gym : g)) : [...lista, gym]);
 
   // Cambios de nombre o código de zonas: se aplican también a las aperturas de este gimnasio

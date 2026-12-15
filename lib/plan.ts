@@ -1,4 +1,5 @@
-import { COLORES, MEZCLA_BASE, ZONAS, type Modalidad } from "./protocolo";
+import { COLORES, MEZCLA_BASE, type Modalidad } from "./protocolo";
+import { ZONAS_BASE, type ZonaDef } from "./gimnasio";
 import type { Boulder } from "./types";
 
 export type Nivel = "-" | "+";
@@ -19,7 +20,8 @@ export const totalMezcla = (m: Mezcla) => Object.values(m).reduce((a, [x, y]) =>
 // Reparte los boulders de la mezcla entre las zonas: cada color se va dando zona por zona
 // y alternando el nivel (zona 1 verde −, zona 2 verde +, …). Si una zona recibe dos del mismo
 // color, le toca uno de cada nivel. Todas las zonas quedan con la misma cantidad (±1).
-export function repartir(mezcla: Mezcla, giro = 0, nZonas = ZONAS.length): Record<string, Slot[]> {
+export function repartir(mezcla: Mezcla, giro = 0, zonasDef: ZonaDef[] = ZONAS_BASE): Record<string, Slot[]> {
+  const nZonas = zonasDef.length;
   const zonas: Slot[][] = Array.from({ length: nZonas }, () => []);
   const balance = Array(nZonas).fill(0); // + suma, − resta: mantiene parejas las zonas
   let p = 0;
@@ -51,7 +53,7 @@ export function repartir(mezcla: Mezcla, giro = 0, nZonas = ZONAS.length): Recor
   const orden = (s: Slot) => COLORES.findIndex((c) => c.c === s.color) * 2 + (s.nivel === "+" ? 1 : 0);
   // giro: cada apertura rota el reparto para que una zona no reciba siempre la misma mezcla
   const g = ((giro % nZonas) + nZonas) % nZonas;
-  return Object.fromEntries(ZONAS.map((z, i) => [String(z.n), (zonas[(i + g) % nZonas] || []).sort((a, b) => orden(a) - orden(b))]));
+  return Object.fromEntries(zonasDef.map((z, i) => [String(z.n), (zonas[(i + g) % nZonas] || []).sort((a, b) => orden(a) - orden(b))]));
 }
 
 export function aConteo(zonas: Record<string, Slot[]>): Record<string, Conteo> {
@@ -63,8 +65,8 @@ export function aConteo(zonas: Record<string, Slot[]>): Record<string, Conteo> {
   return out;
 }
 
-export function planBase(modalidad: Modalidad, mezcla?: Mezcla, giro = 0): Plan {
-  return { modalidad, giro, zonas: aConteo(repartir(mezcla || (structuredClone(MEZCLA_BASE[modalidad]) as Mezcla), giro)) };
+export function planBase(modalidad: Modalidad, mezcla?: Mezcla, giro = 0, zonasDef: ZonaDef[] = ZONAS_BASE): Plan {
+  return { modalidad, giro, zonas: aConteo(repartir(mezcla || (structuredClone(MEZCLA_BASE[modalidad]) as Mezcla), giro, zonasDef)) };
 }
 
 // Lista de cupos de una zona, en orden de dificultad

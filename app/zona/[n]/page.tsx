@@ -6,9 +6,9 @@ import { Barra } from "@/components/Barra";
 import { Campo } from "@/components/Campo";
 import { api, fechaLarga } from "@/lib/cliente";
 import { comprimir, useCambios } from "@/lib/sync";
+import { PRESAS_BASE, ZONAS_BASE, claro, presaEn, textoPresa, tinta, zonaN, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import {
-  PRESAS, presaDe, nombrePresas,
-  ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, ZONAS, altLabel,
+  ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, altLabel,
 } from "@/lib/protocolo";
 import { alturaInfo, codigo, estrellasDe, fmtEstrellas, colorDe, estadoBoulder, lecturaVotos, mismo, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { cobertura, nombreSlot, signo, slotsZona, type Plan } from "@/lib/plan";
@@ -36,7 +36,9 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export default function ZonaPage() {
   const { n: nStr } = useParams<{ n: string }>();
   const n = Number(nStr);
-  const zinfo = ZONAS.find((z) => z.n === n);
+  const [zdef, setZdef] = useState<ZonaDef[] | null>(null);
+  const [presas, setPresas] = useState<PresaDef[]>(PRESAS_BASE);
+  const zinfo = zonaN(zdef || ZONAS_BASE, n);
   const [id, setId] = useState<string | null>(null);
   const [s, setS] = useState<Sesion | null>(null);
   const [ap, setAp] = useState<Apertura | null>(null);
@@ -64,8 +66,8 @@ export default function ZonaPage() {
   const cargar = useCallback(async () => {
     if (!id) return;
     try {
-      const j = await api<{ sesion: Sesion; apertura: Apertura; zona: Zona; plan: Plan; votos: Record<string, number> }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
-      setS(j.sesion); setAp(j.apertura); setPlan(j.plan); setVotos(j.votos || {});
+      const j = await api<{ sesion: Sesion; apertura: Apertura; zonasDef: ZonaDef[]; presas: PresaDef[]; zona: Zona; plan: Plan; votos: Record<string, number> }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
+      setS(j.sesion); setAp(j.apertura); setZdef(j.zonasDef); setPresas(j.presas?.length ? j.presas : PRESAS_BASE); setPlan(j.plan); setVotos(j.votos || {});
       servidor.current = j.zona;
       pintar();
     } catch (e) { setToast((e as Error).message); }
@@ -128,8 +130,8 @@ export default function ZonaPage() {
   }
   const set = (path: string[], value: unknown) => guardar([{ op: "set", path, value }]);
 
-  if (!zinfo) return <main className="band"><p>Zona inexistente. <Link href="/">Volver</Link></p></main>;
-  if (!z || !s) return (<><Barra s={s} id={id} /><main className="band"><div className="in mut">Cargando la tarjeta de {zinfo.nombre}…</div></main></>);
+  if (zdef && !zinfo) return <main className="band"><p>Zona inexistente. <Link href="/">Volver</Link></p></main>;
+  if (!z || !s) return (<><Barra s={s} id={id} /><main className="band"><div className="in mut">Cargando la tarjeta de la zona…</div></main></>);
 
   const jefe = s.r === "jefe";
   const r = resumenZona(z);
@@ -160,7 +162,7 @@ export default function ZonaPage() {
         <div className="in">
           <Link href={`/?id=${encodeURIComponent(id!)}`} className="small mut">← Todas las zonas</Link>
           <div className="zhead" style={{ marginTop: 8 }}>
-            <h1>Tarjeta de <b>{zinfo.nombre}</b></h1>
+            <h1>Tarjeta de <b>{zinfo?.nombre}</b></h1>
             <span className={`pill ${tonoEstado[r.estado]}`} style={{ fontSize: 16 }}>{r.estado} · {Math.round(r.progreso * 100)}%</span>
           </div>
           <p className="lead">{ap ? `Apertura del ${fechaLarga(ap.fecha)}${ap.nombre ? ` · ${ap.nombre}` : ""}.` : ""} {modalidad}: {meta} boulders en esta zona, nunca por sobre la seguridad ni la calidad.</p>
@@ -231,6 +233,7 @@ export default function ZonaPage() {
             {!r.prepOk && <div className="aviso mal">Termina la preparación de la zona antes de instalar.</div>}
             {bs.map(([bid, b]) => (
               <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} ap={id!} zona={n} votos={votosDe(votos, n, bid)} estrellas={estrellasDe(votos, n, bid)}
+                presas={presas} zonaL={zinfo?.l || String(n)}
                 gemelos={bs.filter(([k, x]) => k !== bid && x.presa && x.presa === b.presa).map(([, x]) => x)}
                 avisar={setToast} recargar={cargar}
                 set={(p, v) => set(["boulders", bid, ...p], v)}
@@ -326,8 +329,8 @@ function Req({ ok, t }: { ok: boolean; t: string }) {
   return <li style={{ color: ok ? undefined : "var(--rojo)" }}>{ok ? "✓ " : "✗ "}{t}</li>;
 }
 
-function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, gemelos, avisar, recargar }: {
-  bid: string; b: Boulder; yo: string; jefe: boolean; gemelos: Boulder[];
+function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, gemelos, presas, zonaL, avisar, recargar }: {
+  bid: string; b: Boulder; yo: string; jefe: boolean; gemelos: Boulder[]; presas: PresaDef[]; zonaL: string;
   set: (p: string[], v: unknown) => void; del: () => void;
   ap: string; zona: number; votos: { facil: number; justo: number; dificil: number }; estrellas: { n: number; prom: number };
   avisar: (t: string) => void; recargar: () => void;
@@ -349,7 +352,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, g
   const e = estadoBoulder(b);
   const h = alturaInfo(b);
   const c = colorDe(b.color);
-  const pr = presaDe(b.presa);
+  const pr = presaEn(presas, b.presa);
   const abridorOk = ABRIDOR_CHECKS.every((i) => b.abridorChecks?.[i.k]);
   const revMismo = b.revisor.trim() !== "" && mismo(b.revisor, b.abridor);
   const puedoRevisar = !mismo(yo, b.abridor);
@@ -359,9 +362,9 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, g
       onToggle={(ev) => setAbierto((ev.currentTarget as HTMLDetailsElement).open)}>
       <summary>
         <b>Boulder {b.n}</b>
-        <span className="mut small" title="Código para la chapa y los reportes">{codigo(zona, b.n)}</span>
+        <span className="mut small" title="Código para la chapa y los reportes">{codigo(zonaL, b.n)}</span>
         {c && <span className="pill" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(b.nivel)} · {b.nivel === "-" ? c.menos : b.nivel === "+" ? c.mas : c.v}</span>}
-        {pr ? <span className="pill presa"><i style={{ background: pr.hex }} />{nombrePresas(b.presa)}</span> : <span className="pill rojo">Falta color de presas</span>}
+        {pr ? <span className="pill presa"><i style={{ background: pr.hex }} />{textoPresa(pr)}</span> : <span className="pill rojo">Falta color de presas</span>}
         <span className={`pill ${tonoEstado[e]}`}>{e === "Aprobado" ? "Aprobado" : e === "Abriendo" ? "No habilitado · abriendo" : e === "Por revisar" ? "No habilitado · por revisar" : e === "Falta jefe" ? "No habilitado · falta OK del jefe" : "Bloqueado"}</span>
         {b.linea && !abierto && <span className="mut small">{b.linea}</span>}
         <span className="flecha" />
@@ -377,13 +380,13 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, g
           </div>
           <h4 style={{ marginTop: 10 }}>Color de presas</h4>
           <div className="chips">
-            {PRESAS.map((x) => (
-              <button key={x.c} className={`chip ${b.presa === x.c ? "on" : ""}`} style={{ background: x.hex, color: x.ink, boxShadow: x.c === "Blanco" ? "inset 0 0 0 1px #0002" : undefined }}
-                onClick={() => set(["presa"], b.presa === x.c ? "" : x.c)} aria-pressed={b.presa === x.c}>{x.c}</button>
+            {presas.map((x) => (
+              <button key={x.id} className={`chip ${b.presa === x.id ? "on" : ""}`} style={{ background: x.hex, color: tinta(x.hex), boxShadow: claro(x.hex) ? "inset 0 0 0 1px #0003" : undefined }}
+                onClick={() => set(["presa"], b.presa === x.id ? "" : x.id)} aria-pressed={b.presa === x.id}>{x.nombre}</button>
             ))}
           </div>
           {!b.presa && <div className="aviso mal">Marca el color de presas: así los clientes encuentran este boulder en la app.</div>}
-          {gemelos.length > 0 && <div className="aviso jefe">En esta zona también hay {gemelos.length === 1 ? "otro boulder" : `${gemelos.length} boulders`} con {nombrePresas(b.presa).toLowerCase()} ({gemelos.map((g) => `${g.color || "sin color"} ${signo(g.nivel)}`.trim()).join(", ")}). Los clientes los distinguirán por el color de chapa{gemelos.some((g) => g.color === b.color) ? ", pero aquí hasta la chapa coincide: conviene cambiar uno" : ""}.</div>}
+          {gemelos.length > 0 && <div className="aviso jefe">En esta zona también hay {gemelos.length === 1 ? "otro boulder" : `${gemelos.length} boulders`} con {textoPresa(pr).toLowerCase()} ({gemelos.map((g) => `${g.color || "sin color"} ${signo(g.nivel)}`.trim()).join(", ")}). Los clientes los distinguirán por el color de chapa{gemelos.some((g) => g.color === b.color) ? ", pero aquí hasta la chapa coincide: conviene cambiar uno" : ""}.</div>}
           <h4 style={{ marginTop: 10 }}>Nivel dentro del color</h4>
           <div className="niv" role="group" aria-label="Nivel">
             {(["-", "+"] as const).map((nv) => (

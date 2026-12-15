@@ -1,3 +1,5 @@
+import type { ZonaDef } from "./gimnasio";
+
 export type Flags = Record<string, boolean>;
 
 export type Boulder = {
@@ -39,6 +41,8 @@ export type Zona = {
 export type Borrada = Apertura & { borradaAt: string; por: string; boulders: number };
 export type Apertura = {
   id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string;
+  gym?: string; // gimnasio (aperturas antiguas: el de por defecto)
+  zonasDef?: ZonaDef[]; // zonas del gimnasio al crear la apertura
   zonas?: Record<string, string>; // quién abre cada zona en esta apertura
   apoyo?: string[]; // quienes participan sin zona propia (revisan, ayudan)
 };

@@ -1,20 +1,21 @@
-import { COLORES, ZONAS, nombrePresas, presaDe } from "@/lib/protocolo";
+import { COLORES } from "@/lib/protocolo";
+import { ZONAS_BASE, presaEn, textoPresa, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import { MIN_ESTRELLAS, codigo, estrellasDe, fmtEstrellas, ordenBoulders } from "@/lib/estado";
 import type { Zona } from "@/lib/types";
 
-export type Fila = { key: string; cod: string; color: string; nivel: string; linea: string; presa: string; zona: string; abridor: string; prom: number; n: number; foto: string };
+export type Fila = { key: string; cod: string; color: string; nivel: string; linea: string; presa: string; presaHex: string; zona: string; abridor: string; prom: number; n: number; foto: string };
 
 // Arma el ranking: promedio de estrellas, con un mínimo de votos para que sea justo
-export function armarRanking(id: string, zonas: Record<number | string, Zona | null | undefined>, votos: Record<string, number>): Fila[] {
+export function armarRanking(id: string, zonas: Record<number | string, Zona | null | undefined>, votos: Record<string, number>, zdef: ZonaDef[] = ZONAS_BASE, presas?: PresaDef[]): Fila[] {
   const out: Fila[] = [];
-  for (const z of ZONAS) {
+  for (const z of zdef) {
     const zona = zonas[z.n];
     if (!zona) continue;
     for (const [bid, b] of ordenBoulders(zona)) {
       const e = estrellasDe(votos, z.n, bid);
       if (e.n < MIN_ESTRELLAS) continue;
       out.push({
-        key: `${z.n}-${bid}`, cod: codigo(z.n, b.n), color: b.color, nivel: b.nivel, linea: b.linea, presa: b.presa || "", zona: z.nombre, abridor: b.abridor, prom: e.prom, n: e.n,
+        key: `${z.n}-${bid}`, cod: codigo(z.l, b.n), color: b.color, nivel: b.nivel, linea: b.linea, presa: textoPresa(presaEn(presas, b.presa)), presaHex: presaEn(presas, b.presa)?.hex || "", zona: z.nombre, abridor: b.abridor, prom: e.prom, n: e.n,
         foto: b.foto ? `/api/foto?id=${encodeURIComponent(id)}&n=${z.n}&b=${bid}&v=${b.foto}` : "",
       });
     }
@@ -35,9 +36,9 @@ export function ListaRanking({ filas, max = 10, conAbridor = true }: { filas: Fi
             {f.foto
               // eslint-disable-next-line @next/next/no-img-element
               ? <img className="mini" src={f.foto} alt="" loading="lazy" />
-              : <span className="sw2 rk-presa" style={{ background: presaDe(f.presa)?.hex || c?.hex || "var(--line)" }} />}
+              : <span className="sw2 rk-presa" style={{ background: f.presaHex || c?.hex || "var(--line)" }} />}
             <div>
-              <b>{f.presa ? `${f.zona} · ${nombrePresas(f.presa).toLowerCase()}` : f.cod}</b>{" "}
+              <b>{f.presa ? `${f.zona} · ${f.presa.toLowerCase()}` : f.cod}</b>{" "}
               {c && <span className="chipt" style={{ background: c.hex, color: c.ink }}>{c.c} {f.nivel === "+" ? "+" : f.nivel === "-" ? "−" : ""}</span>}
               <div className="small mut">{[f.linea, conAbridor && f.abridor ? `abrió ${f.abridor}` : ""].filter(Boolean).join(" · ")}</div>
             </div>

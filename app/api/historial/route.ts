@@ -1,6 +1,7 @@
 import { K, get, hgetall, mget, set } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
-import { ZONAS } from "@/lib/protocolo";
+import { gymDe, zonasDe } from "@/lib/gimnasio";
+import { gymActual } from "@/lib/gimnasios";
 import { codigo, estrellasDe, lecturaVotos, mismo, MIN_ESTRELLAS, votosDe } from "@/lib/estado";
 import { totalPlan, planBase, type Plan } from "@/lib/plan";
 import { tasa, tipoDe, type Incidente } from "@/lib/incidentes";
@@ -13,7 +14,7 @@ export type Nota = { bien: string; mejorar: string; por: string; at: string };
 
 export type ResAp = {
   id: string; fecha: string; nombre: string; modalidad: string; meta: number;
-  boulders: number; aprobados: number; zonasListas: number; horas: number | null;
+  boulders: number; aprobados: number; zonasListas: number; zonasTotal: number; horas: number | null;
   estrellas: number; nest: number; facil: number; justo: number; dificil: number; malGraduados: number;
   incidentes: number; graves: number; abiertos: number;
   mejor: { codigo: string; color: string; nivel: string; abridor: string; prom: number; n: number } | null;
@@ -35,11 +36,15 @@ export async function GET() {
   const s = await sesion();
   if (!s) return json({ error: "Sesión vencida" }, 401);
   const [aps0, inc0] = await mget([K.aperturas, K.incidentes]);
-  const aps = ((aps0 as Apertura[]) || []).slice(0, MAX_AP);
-  const incs = (inc0 as Incidente[]) || [];
-  const claves = aps.flatMap((a) => [K.plan(a.id), K.nota(a.id), ...ZONAS.map((z) => K.zona(a.id, z.n))]);
+  // Solo el gimnasio elegido
+  const gym = await gymActual();
+  const aps = ((aps0 as Apertura[]) || []).filter((a) => gymDe(a) === gym.id).slice(0, MAX_AP);
+  const ids = new Set(aps.map((a) => a.id));
+  const incs = ((inc0 as Incidente[]) || []).filter((i) => ids.has(i.apertura));
+  const inicio: number[] = [];
+  const claves = aps.flatMap((a) => [K.plan(a.id), K.nota(a.id), ...zonasDe(a).map((z) => K.zona(a.id, z.n))]);
+  aps.reduce((t, a, i) => { inicio[i] = t; return t + 2 + zonasDe(a).length; }, 0);
   const [vals, votosL] = await Promise.all([mget(claves), Promise.all(aps.map((a) => hgetall(K.votos(a.id))))]);
-  const paso = 2 + ZONAS.length;
 
   const abr: Record<string, ResAbridor> = {};
   const fila = (n: string) =>
@@ -51,19 +56,21 @@ export async function GET() {
   };
 
   const aperturas: ResAp[] = aps.map((a, i) => {
-    const plan = (vals[i * paso] as Plan) || planBase(a.modalidad || "Liga");
-    const nota = (vals[i * paso + 1] as Nota) || null;
-    const zs = vals.slice(i * paso + 2, (i + 1) * paso) as (Zona | null)[];
+    const zdef = zonasDe(a);
+    const o = inicio[i];
+    const plan = (vals[o] as Plan) || planBase(a.modalidad || "Liga", undefined, 0, zdef);
+    const nota = (vals[o + 1] as Nota) || null;
+    const zs = vals.slice(o + 2, o + 2 + zdef.length) as (Zona | null)[];
     const votos = votosL[i];
     const r: ResAp = {
       id: a.id, fecha: a.fecha, nombre: a.nombre, modalidad: plan.modalidad || a.modalidad || "Liga", meta: totalPlan(plan),
-      boulders: 0, aprobados: 0, zonasListas: 0, horas: null, estrellas: 0, nest: 0, facil: 0, justo: 0, dificil: 0, malGraduados: 0,
+      boulders: 0, aprobados: 0, zonasListas: 0, zonasTotal: zdef.length, horas: null, estrellas: 0, nest: 0, facil: 0, justo: 0, dificil: 0, malGraduados: 0,
       incidentes: 0, graves: 0, abiertos: 0, mejor: null, nota,
     };
     let ini = Infinity, fin = 0;
     zs.forEach((z, k) => {
       if (!z) return;
-      const zn = ZONAS[k].n;
+      const zn = zdef[k].n;
       if (z.jefe?.aprobado) { r.zonasListas++; fin = Math.max(fin, ms(z.jefe.at)); }
       if (z.prepAt) ini = Math.min(ini, ms(z.prepAt));
       for (const [bid, b] of Object.entries(z.boulders || {})) {
@@ -76,7 +83,7 @@ export async function GET() {
         const mal = lecturaVotos(v) ? 1 : 0;
         r.facil += v.facil; r.justo += v.justo; r.dificil += v.dificil; r.malGraduados += mal;
         r.estrellas += e.prom * e.n; r.nest += e.n;
-        if (e.n >= MIN_ESTRELLAS && (!r.mejor || e.prom > r.mejor.prom)) r.mejor = { codigo: codigo(zn, b.n), color: b.color, nivel: b.nivel, abridor: b.abridor, prom: e.prom, n: e.n };
+        if (e.n >= MIN_ESTRELLAS && (!r.mejor || e.prom > r.mejor.prom)) r.mejor = { codigo: codigo(zdef[k].l, b.n), color: b.color, nivel: b.nivel, abridor: b.abridor, prom: e.prom, n: e.n };
         if (b.abridor) {
           const f = fila(b.abridor);
           const p = punto(f, a);

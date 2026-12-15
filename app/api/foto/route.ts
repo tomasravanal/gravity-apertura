@@ -1,7 +1,7 @@
 import { K, del, get, getRaw, setRaw, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { aplicar } from "@/lib/ops";
-import { ZONAS } from "@/lib/protocolo";
+import { MAX_ZONAS } from "@/lib/gimnasio";
 import { zonaVacia, participa, type Apertura, type Zona } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ function params(req: Request) {
   const u = new URL(req.url);
   return { id: u.searchParams.get("id") || "", n: u.searchParams.get("n") || "", b: u.searchParams.get("b") || "" };
 }
-const ok = (n: string, b: string) => ZONAS.some((z) => String(z.n) === n) && /^[a-z0-9]{1,20}$/i.test(b);
+const ok = (n: string, b: string) => /^\d{1,2}$/.test(n) && Number(n) >= 1 && Number(n) <= MAX_ZONAS && /^[a-z0-9]{1,20}$/i.test(b);
 
 // GET: la foto (pública, la usa también la página del QR)
 export async function GET(req: Request) {

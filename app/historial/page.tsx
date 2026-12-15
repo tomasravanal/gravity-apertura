@@ -49,7 +49,7 @@ export default function Historial() {
                     <tr className="clic" onClick={() => setAbierta(abierta === a.id ? null : a.id)}>
                       <td><b>{fechaLarga(a.fecha)}</b><div className="mut small">{a.modalidad}{a.nombre ? ` · ${a.nombre}` : ""}{a.nota ? " · 📝" : ""}</div></td>
                       <td>{a.boulders}/{a.meta}</td>
-                      <td>{a.zonasListas}/8</td>
+                      <td>{a.zonasListas}/{a.zonasTotal}</td>
                       <td className="small">{horas(a.horas)}</td>
                       <td>{a.nest ? <><b>{est(a.estrellas, a.nest)}</b> <span className="stars">★</span> <span className="mut small">({a.nest})</span></> : <span className="mut">—</span>}</td>
                       <td>{pct(a.justo, a.facil + a.justo + a.dificil)}</td>

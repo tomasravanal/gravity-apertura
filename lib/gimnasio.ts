@@ -1,0 +1,59 @@
+// Gimnasios: cada uno con su nombre, sus zonas y sus colores de presas.
+// Archivo compartido por servidor y navegador (sin acceso a la base).
+import { GIMNASIO } from "./protocolo";
+
+export type ZonaDef = { n: number; l: string; nombre: string }; // n: número interno, l: código corto (A, B…)
+export type PresaDef = { id: string; nombre: string; hex: string }; // nombre: texto que ve el cliente ("Presas {nombre}")
+export type Gimnasio = { id: string; nombre: string; zonas: ZonaDef[]; presas: PresaDef[]; createdAt?: string };
+
+export const GYM_DEFECTO = "gravity";
+export const MAX_ZONAS = 20;
+
+export const ZONAS_BASE: ZonaDef[] = "ABCDEFGH".split("").map((l, i) => ({ n: i + 1, l, nombre: `Zona ${l}` }));
+// El id es lo que queda guardado en cada boulder; el nombre se puede corregir sin perder datos
+export const PRESAS_BASE: PresaDef[] = [
+  { id: "Blanco", nombre: "blancas", hex: "#F5F4F0" },
+  { id: "Negro", nombre: "negras", hex: "#1F1D20" },
+  { id: "Gris", nombre: "grises", hex: "#8C8B8E" },
+  { id: "Amarillo", nombre: "amarillas", hex: "#F5D21C" },
+  { id: "Naranja", nombre: "naranjas", hex: "#F28A22" },
+  { id: "Rojo", nombre: "rojas", hex: "#D8352B" },
+  { id: "Rosado", nombre: "rosadas", hex: "#EE6FB1" },
+  { id: "Morado", nombre: "moradas", hex: "#8646B2" },
+  { id: "Azul", nombre: "azules", hex: "#2D5DB5" },
+  { id: "Celeste", nombre: "celestes", hex: "#5CBDE8" },
+  { id: "Verde", nombre: "verdes", hex: "#36A24A" },
+  { id: "Lima", nombre: "color lima", hex: "#B6D633" },
+  { id: "Café", nombre: "café", hex: "#87563A" },
+  { id: "Madera", nombre: "de madera", hex: "#C9A36B" },
+];
+export const GYM_BASE: Gimnasio = { id: GYM_DEFECTO, nombre: GIMNASIO, zonas: ZONAS_BASE, presas: PRESAS_BASE };
+
+// Texto legible sobre un color: negro o blanco según el brillo del fondo
+export function tinta(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return "#2a272b";
+  const v = parseInt(m[1], 16);
+  const lin = (c: number) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * lin((v >> 16) & 255) + 0.7152 * lin((v >> 8) & 255) + 0.0722 * lin(v & 255);
+  return L > 0.4 ? "#1f1d20" : "#ffffff";
+}
+// Bordes visibles para colores muy claros (blanco) sobre tarjetas blancas
+export const claro = (hex: string) => tinta(hex) !== "#ffffff";
+
+export const presaEn = (presas: PresaDef[] | undefined, id?: string) =>
+  (presas?.length ? presas : PRESAS_BASE).find((p) => p.id === id) || PRESAS_BASE.find((p) => p.id === id);
+export const textoPresa = (p?: PresaDef) => (p ? `Presas ${p.nombre}` : "");
+
+// Zonas de una apertura: las que tenía su gimnasio al crearla (aperturas antiguas: A a H)
+export const zonasDe = (ap?: { zonasDef?: ZonaDef[] } | null) => (ap?.zonasDef?.length ? ap.zonasDef : ZONAS_BASE);
+export const zonaN = (zonas: ZonaDef[], n: number | string) => zonas.find((z) => String(z.n) === String(n));
+export const gymDe = (ap?: { gym?: string } | null) => ap?.gym || GYM_DEFECTO;
+
+export const slug = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "gimnasio";
+
+// Guarda en este dispositivo el gimnasio elegido y recarga (solo navegador)
+export function elegirGym(id: string) {
+  document.cookie = `ga_gym=${encodeURIComponent(id)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+}

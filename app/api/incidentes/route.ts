@@ -1,6 +1,8 @@
 import { K, get, mget, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { plantel } from "@/lib/usuarios";
+import { gymDe } from "@/lib/gimnasio";
+import { gymActual, listarGyms } from "@/lib/gimnasios";
 import { mismo } from "@/lib/estado";
 import { TIPOS, type Gravedad, type Incidente } from "@/lib/incidentes";
 import type { Apertura } from "@/lib/types";
@@ -14,9 +16,12 @@ const grav = (g: unknown): Gravedad => (g === "grave" || g === "media" ? g : "le
 export async function GET() {
   const s = await sesion();
   if (!s) return json({ error: "Sesión vencida" }, 401);
-  const [[todos, aperturas], equipo] = (await Promise.all([mget([K.incidentes, K.aperturas]), plantel()])) as [[Incidente[] | null, Apertura[] | null], string[]];
-  const lista = (todos || []).filter((i) => s.r === "jefe" || mismo(i.abridor, s.name) || mismo(i.reporta, s.name));
-  return json({ sesion: s, incidentes: lista, aperturas: aperturas || [], equipo: equipo || [] });
+  const [[todos, aperturas0], equipo, gyms] = (await Promise.all([mget([K.incidentes, K.aperturas]), plantel(), listarGyms()])) as [[Incidente[] | null, Apertura[] | null], string[], Awaited<ReturnType<typeof listarGyms>>];
+  // Solo el gimnasio elegido
+  const gym = await gymActual(gyms);
+  const aperturas = (aperturas0 || []).filter((a) => gymDe(a) === gym.id);
+  const lista = (todos || []).filter((i) => (i.gym || "gravity") === gym.id && (s.r === "jefe" || mismo(i.abridor, s.name) || mismo(i.reporta, s.name)));
+  return json({ sesion: s, gym: gym.id, gimnasios: gyms.map((g) => ({ id: g.id, nombre: g.nombre })), incidentes: lista, aperturas, equipo: equipo || [] });
 }
 
 // POST: cualquier abridor registra un incidente
@@ -31,12 +36,14 @@ export async function POST(req: Request) {
   const desc = txt(b.desc, 1000);
   if (!desc) return json({ error: "Describe qué pasó." }, 400);
   const zona = Number(b.zona);
+  const zonasAp = ap.zonasDef?.length || 8;
   const inc: Incidente = {
     id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     at: new Date().toISOString(),
     apertura: ap.id,
+    gym: gymDe(ap),
     fecha: ap.fecha,
-    zona: zona >= 1 && zona <= 8 ? zona : null,
+    zona: zona >= 1 && zona <= zonasAp ? zona : null,
     boulder: txt(b.boulder, 12),
     abridor: txt(b.abridor, 40),
     tipo: b.tipo!,

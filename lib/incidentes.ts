@@ -7,6 +7,7 @@ export type Incidente = {
   id: string;
   at: string;
   apertura: string; // id de la apertura
+  gym?: string;
   fecha: string; // fecha de la apertura
   zona: number | null;
   boulder: string; // código, ej. A-02

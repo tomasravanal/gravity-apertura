@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { api, fechaLarga } from "@/lib/cliente";
-import { ZONAS, letra } from "@/lib/protocolo";
+import { elegirGym, zonaN, zonasDe } from "@/lib/gimnasio";
 import { codigo, ordenBoulders } from "@/lib/estado";
 import { GRAVEDADES, TIPOS, tipoDe, type Gravedad, type Incidente } from "@/lib/incidentes";
 import type { Apertura, Sesion, Zona } from "@/lib/types";
 
-type Datos = { sesion: Sesion; incidentes: Incidente[]; aperturas: Apertura[]; equipo: string[] };
+type Datos = { sesion: Sesion; gym: string; gimnasios: { id: string; nombre: string }[]; incidentes: Incidente[]; aperturas: Apertura[]; equipo: string[] };
 const TONO: Record<Gravedad, string> = { leve: "gris", media: "amarillo", grave: "rojo" };
 
 export default function Incidentes() {
@@ -48,7 +48,8 @@ export default function Incidentes() {
     setBoulders([]); setBoulder("");
     if (!apertura || !zona) return;
     api<{ zona: Zona }>(`/api/zona?id=${encodeURIComponent(apertura)}&n=${zona}`).then(({ zona: z }) => {
-      setBoulders(ordenBoulders(z).map(([, b]) => ({ cod: codigo(zona, b.n), abridor: b.abridor, txt: `${codigo(zona, b.n)} · ${b.color || "sin color"}${b.nivel ? ` ${b.nivel === "+" ? "+" : "−"}` : ""}${b.abridor ? ` · ${b.abridor}` : ""}` })));
+      const l = zonaN(zonasDe(d?.aperturas.find((a) => a.id === apertura)), zona)?.l || zona;
+      setBoulders(ordenBoulders(z).map(([, b]) => ({ cod: codigo(l, b.n), abridor: b.abridor, txt: `${codigo(l, b.n)} · ${b.color || "sin color"}${b.nivel ? ` ${b.nivel === "+" ? "+" : "−"}` : ""}${b.abridor ? ` · ${b.abridor}` : ""}` })));
       if (z.abridor && !abridor) setAbridor(z.abridor);
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,6 +99,10 @@ export default function Incidentes() {
           <form className="sec" onSubmit={registrar}>
             <h3 style={{ marginTop: 0 }}>Registrar un incidente</h3>
             <div className="grid-inc">
+              {(d?.gimnasios.length || 0) > 1 && <div><label className="l" htmlFor="ig">Gimnasio</label>
+                <select id="ig" value={d?.gym} onChange={async (e) => { elegirGym(e.target.value); setZona(""); const j = await cargar(); setApertura(j.aperturas[0]?.id || ""); }}>
+                  {d?.gimnasios.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}
+                </select></div>}
               <div><label className="l" htmlFor="ia">Apertura</label>
                 <select id="ia" value={apertura} onChange={(e) => setApertura(e.target.value)}>
                   {d?.aperturas.map((a) => <option key={a.id} value={a.id}>{a.fecha}{a.nombre ? ` · ${a.nombre}` : ""}</option>)}
@@ -105,7 +110,7 @@ export default function Incidentes() {
               <div><label className="l" htmlFor="iz">Zona</label>
                 <select id="iz" value={zona} onChange={(e) => setZona(e.target.value)}>
                   <option value="">Sin zona / general</option>
-                  {ZONAS.map((z) => <option key={z.n} value={z.n}>{z.nombre}</option>)}
+                  {zonasDe(d?.aperturas.find((a) => a.id === apertura)).map((z) => <option key={z.n} value={z.n}>{z.nombre}</option>)}
                 </select></div>
               <div><label className="l" htmlFor="ib">Boulder (opcional)</label>
                 <select id="ib" value={boulder} disabled={!boulders.length} onChange={(e) => { setBoulder(e.target.value); const b = boulders.find((x) => x.cod === e.target.value); if (b?.abridor) setAbridor(b.abridor); }}>
@@ -147,14 +152,14 @@ export default function Incidentes() {
             </select>
           </div>
           {d && !lista.length && <p className="mut">No hay incidentes con estos filtros.</p>}
-          {lista.map((i) => <Tarjeta key={i.id} i={i} jefe={jefe} cambiar={cambiar} borrar={borrar} />)}
+          {lista.map((i) => <Tarjeta key={i.id} i={i} jefe={jefe} cambiar={cambiar} borrar={borrar} zona={i.zona ? zonaN(zonasDe(d?.aperturas.find((a) => a.id === i.apertura)), i.zona)?.nombre || `Zona ${i.zona}` : ""} />)}
         </div>
       </section>
     </>
   );
 }
 
-function Tarjeta({ i, jefe, cambiar, borrar }: { i: Incidente; jefe: boolean; cambiar: (b: object) => Promise<void>; borrar: (id: string) => Promise<void> }) {
+function Tarjeta({ i, jefe, cambiar, borrar, zona }: { i: Incidente; zona: string; jefe: boolean; cambiar: (b: object) => Promise<void>; borrar: (id: string) => Promise<void> }) {
   const [accion, setAccion] = useState(i.accion);
   const [seguro, setSeguro] = useState(false);
   const t = tipoDe(i.tipo);
@@ -166,7 +171,7 @@ function Tarjeta({ i, jefe, cambiar, borrar }: { i: Incidente; jefe: boolean; ca
           <b>{t.t}</b>
           {i.estado === "cerrado" ? <span className="pill verde">Cerrado</span> : <span className="pill morado">Abierto</span>}
         </div>
-        <span className="mut small">Apertura {fechaLarga(i.fecha)}{i.zona ? ` · Zona ${letra(i.zona)}` : ""}{i.boulder ? ` · ${i.boulder}` : ""}</span>
+        <span className="mut small">Apertura {fechaLarga(i.fecha)}{zona ? ` · ${zona}` : ""}{i.boulder ? ` · ${i.boulder}` : ""}</span>
       </div>
       <p style={{ margin: "10px 0 6px" }}>{i.desc}</p>
       <p className="mut small" style={{ margin: 0 }}>

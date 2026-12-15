@@ -6,12 +6,14 @@ import { api, fechaLarga, hoy } from "@/lib/cliente";
 import { useCambios } from "@/lib/sync";
 import { ListaRanking, armarRanking } from "@/components/Ranking";
 import { EquipoApertura, equipoInicial, type Eq } from "@/components/EquipoApertura";
-import { COLORES, META, MEZCLA_BASE, ZONAS, type Modalidad } from "@/lib/protocolo";
+import { COLORES, META, MEZCLA_BASE, type Modalidad } from "@/lib/protocolo";
+import { ZONAS_BASE, elegirGym, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { participantes, zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
 
-type Datos = { sesion: Sesion | null; aperturas: Apertura[]; papelera?: Borrada[]; plantel?: string[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
+type GymLite = { id: string; nombre: string; zonas: ZonaDef[] };
+type Datos = { sesion: Sesion | null; gimnasios?: GymLite[]; gym?: string; presas?: PresaDef[]; zonasDef?: ZonaDef[]; aperturas: Apertura[]; papelera?: Borrada[]; plantel?: string[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
 
 export default function Panel() {
   const [d, setD] = useState<Datos | null>(null);
@@ -28,6 +30,7 @@ export default function Panel() {
   const [purgando, setPurgando] = useState<string | null>(null);
   const [eqNueva, setEqNueva] = useState<Eq>({ zonas: {}, apoyo: [] });
   const [eqEdit, setEqEdit] = useState<Eq>({ zonas: {}, apoyo: [] });
+  const [gymNueva, setGymNueva] = useState("");
 
   useEffect(() => { setId(new URLSearchParams(location.search).get("id")); }, []);
 
@@ -40,8 +43,12 @@ export default function Panel() {
 
   useCambios(id ?? d?.id ?? null, cargar);
 
+  const ZONAS = d?.zonasDef?.length ? d.zonasDef : ZONAS_BASE;
+  const gymAct = d?.gimnasios?.find((g) => g.id === d.gym);
+  const zonasNueva = d?.gimnasios?.find((g) => g.id === (gymNueva || d?.gym))?.zonas || ZONAS;
   const res = useMemo(() => {
     if (!d?.id) return [];
+    const ZONAS = d.zonasDef?.length ? d.zonasDef : ZONAS_BASE;
     return ZONAS.map((z) => {
       const zona = { ...zonaVacia(), ...(d.zonas?.[z.n] || {}) };
       return { z, zona, r: resumenZona(zona) };
@@ -75,8 +82,9 @@ export default function Panel() {
 
   async function crear() {
     try {
-      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNueva, ...eqNueva }) });
+      const j = await api<{ apertura: Apertura }>("/api/aperturas", { method: "POST", body: JSON.stringify({ fecha, nombre, modalidad: modNueva, gym: gymNueva || d?.gym, ...eqNueva }) });
       setNueva(false); setNombre("");
+      if (gymNueva && gymNueva !== d?.gym) elegirGym(gymNueva);
       history.replaceState(null, "", `/?id=${j.apertura.id}`);
       setId(j.apertura.id);
     } catch (e) { setErr((e as Error).message); }
@@ -102,7 +110,7 @@ export default function Panel() {
           <div>
             <h1>{ap ? <>Apertura del <b>{fechaLarga(ap.fecha)}</b></> : <>Apertura <b>por zona</b></>}</h1>
             <p className="lead">
-              {ap ? <><b>{mod}</b> · {meta} boulders. </> : null}{ap?.nombre ? `${ap.nombre}. ` : ""}Cada abridor lleva su zona con la tarjeta. Una zona queda lista para el público cuando todos sus boulders pasan la revisión cruzada y el jefe de abridores la aprueba.
+              {(d?.gimnasios?.length || 0) > 1 && gymAct ? <><b>{gymAct.nombre}</b> · </> : null}{ap ? <><b>{mod}</b> · {meta} boulders. </> : null}{ap?.nombre ? `${ap.nombre}. ` : ""}Cada abridor lleva su zona con la tarjeta. Una zona queda lista para el público cuando todos sus boulders pasan la revisión cruzada y el jefe de abridores la aprueba.
             </p>
           </div>
           <div className="selap">
@@ -112,12 +120,13 @@ export default function Panel() {
               </select>
             )}
             {d?.id && <a className="btn" href={`/api/export?id=${encodeURIComponent(d.id)}`}>Descargar registro (CSV)</a>}
-            {jefe && <button className="btn" onClick={() => { setNueva((v) => !v); setEditar(false); setEqNueva(equipoInicial(d?.aperturas[0], d?.plantel || [])); }}>Nueva apertura</button>}
+            {jefe && <button className="btn" onClick={() => { setNueva((v) => !v); setEditar(false); setGymNueva(d?.gym || ""); setEqNueva(equipoInicial(d?.aperturas[0], d?.plantel || [])); }}>Nueva apertura</button>}
             {jefe && d?.id && <button className="btn" onClick={() => { setEditar((v) => !v); setNueva(false); setConfirmar(false); setNuevoNombre(ap?.nombre || ""); setEqEdit({ zonas: ap?.zonas || {}, apoyo: ap?.apoyo || [] }); }}>Equipo, editar o eliminar</button>}
           </div>
         </div>
         {jefe && nueva && (
           <div className="in sec fila" style={{ alignItems: "flex-end" }}>
+            {(d?.gimnasios?.length || 0) > 1 && <div><label className="l" htmlFor="gn">Gimnasio</label><select id="gn" value={gymNueva || d?.gym} onChange={(e) => { setGymNueva(e.target.value); setEqNueva({ zonas: {}, apoyo: [] }); }}>{d?.gimnasios?.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}</select></div>}
             <div><label className="l" htmlFor="f">Fecha</label><input id="f" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
             <div><label className="l" htmlFor="md">Modalidad</label><select id="md" value={modNueva} onChange={(e) => setModNueva(e.target.value as Modalidad)}><option value="Liga">Liga · {META.Liga} boulders</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]} boulders</option></select></div>
             <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="nm">Nombre (opcional)</label><input id="nm" value={nombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNombre(e.target.value)} /></div>
@@ -125,7 +134,7 @@ export default function Panel() {
         )}
         {jefe && nueva && (
           <div className="in sec" style={{ marginTop: 0 }}>
-            <EquipoApertura plantel={d?.plantel || []} eq={eqNueva} onChange={setEqNueva} />
+            <EquipoApertura plantel={d?.plantel || []} eq={eqNueva} onChange={setEqNueva} zonas={zonasNueva} />
             <button className="btn pri" style={{ marginTop: 12 }} onClick={crear}>Crear apertura</button>
           </div>
         )}
@@ -136,7 +145,7 @@ export default function Panel() {
               <button className="btn pri" onClick={() => gestionar("PATCH", { accion: "nombre", id: ap.id, nombre: nuevoNombre }).then(() => setEditar(false))}>Guardar nombre</button>
             </div>
             <div className="borrar">
-              <EquipoApertura plantel={d?.plantel || []} eq={eqEdit} onChange={setEqEdit} />
+              <EquipoApertura plantel={d?.plantel || []} eq={eqEdit} onChange={setEqEdit} zonas={ZONAS} />
               <button className="btn pri" style={{ marginTop: 10 }} onClick={() => gestionar("PATCH", { accion: "equipo", id: ap.id, ...eqEdit }).then(() => setEditar(false))}>Guardar equipo</button>
             </div>
             <div className="borrar">
@@ -170,7 +179,7 @@ export default function Panel() {
           </details>
         )}
         {err && <p className="in aviso mal">{err}</p>}
-        {!jefe && ap && d?.sesion && <MiTurno ap={ap} yo={d.sesion.name} />}
+        {!jefe && ap && d?.sesion && <MiTurno ap={ap} yo={d.sesion.name} zonas={ZONAS} />}
         {d && !d.id && (
           <div className="in sec">
             <h3>Todavía no hay aperturas</h3>
@@ -243,7 +252,7 @@ export default function Panel() {
             <div className="scroll">
               <table className="reparto">
                 <thead>
-                  <tr><th>Color y nivel</th>{ZONAS.map((z) => <th key={z.n}>{z.nombre.replace("Zona ", "Z")}</th>)}<th>Total</th></tr>
+                  <tr><th>Color y nivel</th>{ZONAS.map((z) => <th key={z.n}>{z.l}</th>)}<th>Total</th></tr>
                 </thead>
                 <tbody>
                   {CLAVES.map((k) => {
@@ -321,7 +330,7 @@ export default function Panel() {
       )}
 
       {d?.id && (() => {
-        const rk = armarRanking(d.id, Object.fromEntries(res.map(({ z, zona }) => [z.n, zona])), d.votos);
+        const rk = armarRanking(d.id, Object.fromEntries(res.map(({ z, zona }) => [z.n, zona])), d.votos, ZONAS, d.presas);
         return (
           <section className="band white">
             <div className="in">
@@ -355,7 +364,7 @@ export default function Panel() {
                       const c = colorDe(b.color);
                       return (
                         <tr key={`${z.n}-${b.n}`}>
-                          <td><b>{codigo(z.n, b.n)}</b> <span className="mut small">{b.abridor}</span></td>
+                          <td><b>{codigo(z.l, b.n)}</b> <span className="mut small">{b.abridor}</span></td>
                           <td>{c ? <span className="chipt" style={{ background: c.hex, color: c.ink }}>{c.c} {b.nivel === "+" ? "+" : b.nivel === "-" ? "−" : ""}</span> : "—"}</td>
                           <td>{v.facil}</td><td>{v.justo}</td><td>{v.dificil}</td>
                           <td className="small">{lecturaVotos(v) || <span className="mut">—</span>}</td>
@@ -394,7 +403,7 @@ export default function Panel() {
   );
 }
 
-function MiTurno({ ap, yo }: { ap: Apertura; yo: string }) {
+function MiTurno({ ap, yo, zonas: ZONAS }: { ap: Apertura; yo: string; zonas: ZonaDef[] }) {
   if (!participantes(ap).length) return null;
   const mia = Object.entries(ap.zonas || {}).find(([, v]) => v.toLowerCase() === yo.toLowerCase());
   const z = mia ? ZONAS.find((x) => String(x.n) === mia[0]) : null;

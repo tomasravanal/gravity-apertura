@@ -3,9 +3,10 @@ import { Barra } from "@/components/Barra";
 import { BotonImprimir } from "@/components/BotonImprimir";
 import { Icono } from "@/components/Icono";
 import { sesion } from "@/lib/servidor";
+import { gymActual } from "@/lib/gimnasios";
 import {
-  ABRIDOR_CHECKS, ALTURA_NOTA, CAIDAS, CIERRE, COLORES, DURANTE, GIMNASIO, META, MODALIDADES, PARES, PREPARAR,
-  REGLAS, REVISION_CHECKS, ZONAS, altLabel,
+  ABRIDOR_CHECKS, ALTURA_NOTA, CAIDAS, CIERRE, COLORES, DURANTE, META, MODALIDADES, PARES, PREPARAR,
+  REGLAS, REVISION_CHECKS, altLabel,
 } from "@/lib/protocolo";
 import "./print.css";
 
@@ -14,12 +15,12 @@ export const dynamic = "force-dynamic";
 const PH = ["#8BCB4C", "#d8b81a", "#375B9A", "#DD4236", "#8645A6", "#231F20"];
 const Box = () => <span className="pbox" />;
 
-function Frente({ nombre }: { nombre: string }) {
+function Frente({ nombre, nz, gym }: { nombre: string; nz: number; gym: string }) {
   return (
     <section className="hoja">
       <div className="ptop">
         <h1>Tarjeta de <b>{nombre}</b></h1>
-        <div className="pmeta"><div className="plogo">GRAVITY</div>{GIMNASIO.split("·")[1]?.trim()}</div>
+        <div className="pmeta"><div className="plogo">GRAVITY</div>{gym}</div>
       </div>
       <div className="pcampos">
         <span>Fecha:</span><span>Abridor:</span><span>Asignación:</span><span>Modalidad: ☐ Liga ☐ Boulder Beats</span>
@@ -36,7 +37,7 @@ function Frente({ nombre }: { nombre: string }) {
         </div>
       </div>
       <div className="pbloque">
-        <h3><i style={{ background: PH[2] }}>3</i>Boulders de la zona <small>Liga {META.Liga / ZONAS.length} por zona · Boulder Beats {META["Boulder Beats"] / ZONAS.length} · revisor = otro abridor · OK jefe sobre 4 m o expuesto sobre 3 m</small></h3>
+        <h3><i style={{ background: PH[2] }}>3</i>Boulders de la zona <small>Liga ~{Math.round(META.Liga / nz)} por zona · Boulder Beats ~{Math.round(META["Boulder Beats"] / nz)} · revisor = otro abridor · OK jefe sobre 4 m o expuesto sobre 3 m</small></h3>
         <table className="ptabla">
           <thead>
             <tr>
@@ -125,6 +126,8 @@ function Reverso() {
 export default async function Imprimir({ searchParams }: { searchParams: Promise<{ z?: string }> }) {
   const s = await sesion();
   const { z } = await searchParams;
+  const gym = await gymActual();
+  const ZONAS = gym.zonas;
   const zonas = z ? ZONAS.filter((x) => String(x.n) === z) : ZONAS;
   return (
     <>
@@ -142,7 +145,7 @@ export default async function Imprimir({ searchParams }: { searchParams: Promise
       </div>
       <div className="hojas">
         {zonas.map((x) => (
-          <div key={x.n}><Frente nombre={x.nombre} /><Reverso /></div>
+          <div key={x.n}><Frente nombre={x.nombre} nz={ZONAS.length} gym={gym.nombre} /><Reverso /></div>
         ))}
       </div>
     </>

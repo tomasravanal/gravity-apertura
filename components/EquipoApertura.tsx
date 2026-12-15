@@ -1,10 +1,10 @@
 "use client";
-import { ZONAS } from "@/lib/protocolo";
+import type { ZonaDef } from "@/lib/gimnasio";
 
 export type Eq = { zonas: Record<string, string>; apoyo: string[] };
 
 // Elige quién abre cada zona y quiénes apoyan, a partir del plantel de Equipo
-export function EquipoApertura({ plantel, eq, onChange }: { plantel: string[]; eq: Eq; onChange: (e: Eq) => void }) {
+export function EquipoApertura({ plantel, eq, onChange, zonas: ZONAS }: { plantel: string[]; eq: Eq; onChange: (e: Eq) => void; zonas: ZonaDef[] }) {
   const asignados = new Set(Object.values(eq.zonas).filter(Boolean).map((x) => x.toLowerCase()));
   const libres = plantel.filter((p) => !asignados.has(p.toLowerCase()));
   const setZona = (n: number, v: string) => {

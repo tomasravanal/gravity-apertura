@@ -1,7 +1,7 @@
 import { K, get, hgetall, mget, set } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
 import { plantel } from "@/lib/usuarios";
-import { ZONAS } from "@/lib/protocolo";
+import { zonasDe } from "@/lib/gimnasio";
 import type { Apertura, Zona } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,8 @@ export async function GET() {
   const filas: Record<string, Fila> = {};
   const fila = (n: string) => (filas[n.toLowerCase()] ||= { nombre: n, boulders: 0, porColor: {}, aprobados: 0, revisados: 0, votos: { facil: 0, justo: 0, dificil: 0 }, estrellas: 0, nest: 0 });
   for (const ap of aps.slice(0, 24)) {
-    const [zs, votos] = await Promise.all([mget(ZONAS.map((z) => K.zona(ap.id, z.n))), hgetall(K.votos(ap.id))]);
+    const zdef = zonasDe(ap);
+    const [zs, votos] = await Promise.all([mget(zdef.map((z) => K.zona(ap.id, z.n))), hgetall(K.votos(ap.id))]);
     zs.forEach((z0, i) => {
       const z = z0 as Zona | null;
       for (const [bid, b] of Object.entries(z?.boulders || {})) {
@@ -26,9 +27,9 @@ export async function GET() {
           const k = `${b.color || "Sin color"} ${b.nivel === "+" ? "+" : b.nivel === "-" ? "−" : ""}`.trim();
           f.porColor[k] = (f.porColor[k] || 0) + 1;
           if (b.t?.aprobado) f.aprobados++;
-          for (const v of ["facil", "justo", "dificil"] as const) f.votos[v] += votos[`${ZONAS[i].n}:${bid}:${v}`] || 0;
-          f.estrellas += votos[`${ZONAS[i].n}:${bid}:estrellas`] || 0;
-          f.nest += votos[`${ZONAS[i].n}:${bid}:nest`] || 0;
+          for (const v of ["facil", "justo", "dificil"] as const) f.votos[v] += votos[`${zdef[i].n}:${bid}:${v}`] || 0;
+          f.estrellas += votos[`${zdef[i].n}:${bid}:estrellas`] || 0;
+          f.nest += votos[`${zdef[i].n}:${bid}:nest`] || 0;
         }
         if (b.revisor) fila(b.revisor).revisados++;
       }

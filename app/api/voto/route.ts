@@ -1,6 +1,6 @@
 import { K, get, hincr, incr } from "@/lib/store";
 import { json } from "@/lib/servidor";
-import { ZONAS } from "@/lib/protocolo";
+import { MAX_ZONAS } from "@/lib/gimnasio";
 import type { Zona } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   const conEst = estrellas !== undefined && estrellas !== null;
   const conDif = v !== undefined && v !== null && v !== "";
   const est = Math.round(Number(estrellas));
-  if (!id || !/^[\w-]{1,30}$/.test(id) || !ZONAS.some((z) => String(z.n) === String(n)) || !b || !/^[a-z0-9]{1,20}$/i.test(b))
+  if (!id || !/^[\w-]{1,30}$/.test(id) || !(/^\d{1,2}$/.test(String(n)) && Number(n) >= 1 && Number(n) <= MAX_ZONAS) || !b || !/^[a-z0-9]{1,20}$/i.test(b))
     return json({ error: "Voto inválido." }, 400);
   if (!conEst && !conDif) return json({ error: "Voto inválido." }, 400);
   if ((conEst && !(est >= 1 && est <= 5)) || (conDif && !OPCIONES.includes(String(v)))) return json({ error: "Voto inválido." }, 400);

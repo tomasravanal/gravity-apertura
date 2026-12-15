@@ -1,8 +1,8 @@
 .cartel{background:#fff;color:#2a272b;color-scheme:light;width:min(560px,calc(100% - 32px));margin:0 auto 48px;border-radius:24px;padding:28px 32px 32px;text-align:center;box-shadow:var(--sh2);-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow:hidden;position:relative}
 .franja-c{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(7,1fr);height:12px}
 .franja-c i{display:block}
-.c-marca{letter-spacing:8px;font-weight:700;font-size:18px;margin-top:14px}
-.cartel h2{font-size:34px;font-weight:300;line-height:1.1;margin:14px 0 18px}
+.c-marca{margin-top:16px;display:flex;justify-content:center}
+.cartel h2{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:14px 0 18px}
 .cartel h2 b{font-weight:800}
 .c-qr{width:72%;margin:0 auto}
 .c-qr svg{display:block;width:100%;height:auto}

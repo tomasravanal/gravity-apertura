@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { etiquetaRol, type Sesion } from "@/lib/types";
 import { elegirGym } from "@/lib/gimnasio";
+import { Logo } from "@/components/Logo";
 
 const FRANJA = ["#8BCB4C", "#EDE837", "#375B9A", "#DD4236", "#8645A6", "#231F20", "#D84BAE"];
 
@@ -52,7 +53,7 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
   const enZonas = p === "/" || p.startsWith("/zona");
   const todos: [string, string, string][] = [
     ["/", "Zonas", "zonas"],
-    ["/chequeo", "Chequeo de zona", "chequeo"],
+    ["/chequeo", "Chequeo", "chequeo"],
     ["/guia", "Guía", "guia"],
     ["/chapas", "QR del gimnasio", "chapas"],
     ["/equipo", "Equipo", "equipo"],
@@ -74,7 +75,7 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
   return (
     <>
       <nav className="barra">
-        <Link href={marca} className="marca">GRAVITY</Link>
+        <Link href={marca} className="marca" aria-label="Gravity, inicio"><Logo size={20} /></Link>
         <div className="links">
           {links.map(([h, t]) => <Link key={h} href={href(h)} className={activo(h) ? "on" : ""}>{h === "/chapas" ? "QR" : h === "/chequeo" ? "Chequeo" : t}</Link>)}
         </div>

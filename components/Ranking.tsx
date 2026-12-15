@@ -31,8 +31,8 @@ export function ListaRanking({ filas, max = 10, conAbridor = true }: { filas: Fi
       {filas.slice(0, max).map((f, i) => {
         const c = COLORES.find((x) => x.c === f.color);
         return (
-          <div className="rk" key={f.key}>
-            <span className="pos">{i + 1}</span>
+          <div className={`rk${i < 3 ? ` top${i + 1}` : ""}`} key={f.key}>
+            <span className="pos" aria-label={`Puesto ${i + 1}`}>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
             {f.foto
               // eslint-disable-next-line @next/next/no-img-element
               ? <img className="mini" src={f.foto} alt="" loading="lazy" />

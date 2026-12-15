@@ -4,6 +4,7 @@ import { Barra } from "@/components/Barra";
 import { BotonImprimir } from "@/components/BotonImprimir";
 import { sesion } from "@/lib/servidor";
 import { COLORES } from "@/lib/protocolo";
+import { Logo } from "@/components/Logo";
 import { gymActual, listarGyms } from "@/lib/gimnasios";
 import "./chapas.css";
 
@@ -36,9 +37,9 @@ export default async function QrGimnasio({ searchParams }: { searchParams: Promi
       </div>
       <div className="cartel">
         <div className="franja-c">{COLORES.map((c) => <i key={c.c} style={{ background: c.hex }} />)}</div>
-        <div className="c-marca">GRAVITY</div>
+        <div className="c-marca"><Logo size={26} /></div>
         {gyms.length > 1 && <div className="c-gym">{gym.nombre}</div>}
-        <h2>¿Te gustó el boulder?<br /><b>Califícalo</b></h2>
+        <h2>¿Qué te pareció<br />este boulder?</h2>
         <div className="c-qr" dangerouslySetInnerHTML={{ __html: svg }} />
         <ol>
           <li><b>1</b>Escanea con la cámara</li>

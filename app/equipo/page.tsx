@@ -1,4 +1,5 @@
 "use client";
+import { COLORES } from "@/lib/protocolo";
 import { useEffect, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { api } from "@/lib/cliente";
@@ -35,7 +36,7 @@ export default function Equipo() {
                 {d?.filas.map((f) => (
                   <tr key={f.nombre}>
                     <td><b>{f.nombre}</b></td><td>{f.boulders}</td><td>{f.aprobados}</td><td>{f.revisados}</td>
-                    <td className="small">{Object.entries(f.porColor).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}: ${v}`).join(" · ") || <span className="mut">—</span>}</td>
+                    <td className="small">{Object.keys(f.porColor).length ? <BarraColores porColor={f.porColor} /> : <span className="mut">—</span>}</td>
                     <td className="small">{f.votos.facil + f.votos.justo + f.votos.dificil ? `${f.votos.facil} / ${f.votos.justo} / ${f.votos.dificil}` : <span className="mut">—</span>}</td>
                     <td className="small">{f.nest ? <><b>{(f.estrellas / f.nest).toFixed(1).replace(".", ",")}</b> <span className="stars">★</span> <span className="mut">({f.nest})</span></> : <span className="mut">—</span>}</td>
                   </tr>
@@ -54,5 +55,18 @@ export default function Equipo() {
         </div>
       </section>
     </>
+  );
+}
+
+// Barra apilada con los colores que abrió cada abridor (el detalle queda en el título)
+function BarraColores({ porColor }: { porColor: Record<string, number> }) {
+  const total = Object.values(porColor).reduce((a, b) => a + b, 0) || 1;
+  const orden = COLORES.map((c) => c.c);
+  const filas = Object.entries(porColor).sort((a, b) => orden.indexOf(a[0].split(" ")[0]) - orden.indexOf(b[0].split(" ")[0]) || a[0].localeCompare(b[0]));
+  const texto = filas.map(([k, v]) => `${k}: ${v}`).join(" · ");
+  return (
+    <span className="bcol" title={texto} aria-label={texto}>
+      {filas.map(([k, v]) => <i key={k} style={{ flex: v / total, background: COLORES.find((c) => c.c === k.split(" ")[0])?.hex || "var(--line)" }} />)}
+    </span>
   );
 }

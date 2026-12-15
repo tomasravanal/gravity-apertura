@@ -7,7 +7,7 @@ import { ElegirPersonas } from "@/components/EquipoApertura";
 import { api, fechaCorta } from "@/lib/cliente";
 import { comprimir } from "@/lib/sync";
 import { useZona, uid } from "@/lib/useZona";
-import { estiloPresa, fondoPresa, presaEn, textoPresa, type PresaDef } from "@/lib/gimnasio";
+import { fondoPresa, presaEn, textoPresa, type PresaDef } from "@/lib/gimnasio";
 import { COLORES } from "@/lib/protocolo";
 import { codigo, colorDe, estadoBoulder, mismo, ordenBoulders, resumenZona, ritmo, tonoEstado } from "@/lib/estado";
 import { cobertura, signo, slotsZona } from "@/lib/plan";
@@ -188,13 +188,16 @@ function Editor({ titulo, zona, presas, inicial, sugerido, guardar, cancelar, bo
       {inicial?.corregir && <div className="aviso mal"><b>Corregir:</b> {inicial.corregir}</div>}
       {sugerido && !inicial && <div className="aviso jefe">Sugerido por el reparto: <b>{sugerido.color} {signo(sugerido.nivel)}</b>. Puedes cambiarlo.</div>}
 
-      <div className="paso"><i>1</i>Color de chapa</div>
+      <section className="card ab-paso">
+      <div className="paso"><i>1</i>Color de chapa{c && <span className="mut">{c.c}</span>}</div>
       <div className="ab-cols">
         {COLORES.map((x) => (
           <button key={x.c} className={`ab-col ${v.color === x.c ? "on" : ""}`} style={{ background: x.hex, color: x.ink }} aria-pressed={v.color === x.c} onClick={() => setV({ ...v, color: x.c })}>{x.c}</button>
         ))}
       </div>
+      </section>
 
+      <section className="card ab-paso">
       <div className="paso"><i>2</i>Nivel</div>
       <div className="ab-niv">
         {(["-", "+"] as const).map((nv) => (
@@ -203,20 +206,28 @@ function Editor({ titulo, zona, presas, inicial, sugerido, guardar, cancelar, bo
           </button>
         ))}
       </div>
+      </section>
 
-      <div className="paso"><i>3</i>Color de presas</div>
+      <section className="card ab-paso">
+      <div className="paso"><i>3</i>Color de presas{pr && <span className="mut">{pr.nombre}</span>}</div>
       <div className="ab-pres">
         {presas.map((x) => (
-          <button key={x.id} className={`ab-pr ${v.presa === x.id ? "on" : ""}`} style={estiloPresa(x, 4)} aria-pressed={v.presa === x.id} onClick={() => setV({ ...v, presa: x.id })}>{x.nombre}</button>
+          <button key={x.id} className={`ab-pr ${v.presa === x.id ? "on" : ""}`} aria-pressed={v.presa === x.id} onClick={() => setV({ ...v, presa: x.id })}><span className="punto-p" style={{ background: fondoPresa(x) }} />{x.nombre}</button>
         ))}
       </div>
+      </section>
 
-      <div className="card ab-res">
-        {c ? <span className="chapa" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(v.nivel)}</span> : <span className="mut">Elige el color</span>}
-        {pr && <><span className="punto-p" style={{ background: fondoPresa(pr) }} /><span>{textoPresa(pr)}</span></>}
-      </div>
-      <button className="btn pri ab-grande" disabled={!listo} onClick={() => guardar(v)}>{inicial ? "Guardar cambios" : "Guardar boulder"}</button>
-      {!listo && <p className="mut small" style={{ textAlign: "center", margin: 0 }}>Elige color de chapa, nivel y color de presas.</p>}
+      <section className="card ab-paso">
+        <div className="ab-res">
+          <span className="mut">Resumen</span>
+          <span className="ab-res-v">
+            {c ? <span className="chapa" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(v.nivel)}</span> : <span className="mut">Elige el color</span>}
+            {pr && <><span className="punto-p" style={{ background: fondoPresa(pr) }} /><span>{textoPresa(pr)}</span></>}
+          </span>
+        </div>
+        <button className="btn pri ab-grande" disabled={!listo} onClick={() => guardar(v)}>{inicial ? "Guardar cambios" : "Guardar boulder"}</button>
+        {!listo && <p className="mut small" style={{ textAlign: "center", margin: 0 }}>Elige color de chapa, nivel y color de presas.</p>}
+      </section>
       {inicial && (
         <div className="fila" style={{ justifyContent: "space-between", marginTop: 6 }}>
           <label className="btn chico" style={{ cursor: "pointer" }}>

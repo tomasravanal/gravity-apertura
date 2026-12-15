@@ -32,6 +32,14 @@ export default function Chequeo() {
     } catch (e) { setErr((e as Error).message); }
   }, [id]);
   useCambios(id, cargarLista);
+  // En computador abre de inmediato la zona que más necesita al jefe
+  useEffect(() => {
+    if (!lista || n || window.innerWidth <= 720) return;
+    const zd = lista.zonasDef || [];
+    const est = (k: number) => resumenZona(lista.zonas[k] as Zona, totalZona(lista.plan, k)).estado;
+    const orden = ["Lista para chequeo", "En chequeo", "Corregir", "Abriendo"];
+    for (const e of orden) { const f = zd.find((x) => est(x.n) === e); if (f) { setN(f.n); return; } }
+  }, [lista]); // eslint-disable-line react-hooks/exhaustive-deps
   const zona = useZona(id && n ? id : null, n);
 
   const elegir = (k: number) => {

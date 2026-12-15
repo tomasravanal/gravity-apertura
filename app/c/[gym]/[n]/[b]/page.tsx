@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { aperturaEnMuro } from "@/lib/publico";
 import { colorDe } from "@/lib/estado";
-import { presaEn, textoPresa } from "@/lib/gimnasio";
+import { fondoPresa, presaEn, textoPresa } from "@/lib/gimnasio";
 import { signo } from "@/lib/plan";
 import { Calificar } from "@/components/Calificar";
 
@@ -23,7 +23,7 @@ export default async function BoulderCli({ params }: { params: Promise<{ gym: st
     <>
       <Link href={`/c/${gym.id}/${n}`} className="cli-volver">‹ {zona.z.nombre}</Link>
       <div className="cli-head">
-        <span className="cli-presa grande" style={{ background: p?.hex || "var(--line)" }} />
+        <span className="cli-presa grande" style={{ background: fondoPresa(p) }} />
         <div>
           <b>{p ? textoPresa(p) : "Boulder"}</b>
           <div className="fila" style={{ marginTop: 4 }}>

@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Barra } from "@/components/Barra";
 import { api } from "@/lib/cliente";
-import { PRESAS_BASE, claro, tinta, type Gimnasio } from "@/lib/gimnasio";
+import { PRESAS_BASE, bordePresa, estiloPresa, fondoPresa, type Gimnasio } from "@/lib/gimnasio";
 import type { Sesion } from "@/lib/types";
 
 type ZonaEd = { l: string; nombre: string };
-type PresaEd = { id?: string; nombre: string; hex: string };
+type PresaEd = { id?: string; nombre: string; hex: string; hex2?: string };
 type Ed = { id?: string; nombre: string; zonas: ZonaEd[]; presas: PresaEd[] };
 
 const LETRAS = "ABCDEFGHIJKLMNOPQRST";
@@ -79,7 +79,7 @@ export default function Ajustes() {
                       <h3>{g.nombre}</h3>
                       <p className="mut small" style={{ margin: "2px 0 8px" }}>{g.zonas.length} zonas · {g.presas.length} colores de presas</p>
                       <div className="tipos">{g.zonas.map((z) => <span key={z.n} className="pill gris">{z.nombre}</span>)}</div>
-                      <div className="presas-mini">{g.presas.map((p) => <span key={p.id} title={`Presas ${p.nombre}`} style={{ background: p.hex, boxShadow: claro(p.hex) ? "inset 0 0 0 1.5px #0003" : undefined }} />)}</div>
+                      <div className="presas-mini">{g.presas.map((p) => <span key={p.id} title={`Presas ${p.nombre}`} style={{ background: fondoPresa(p), boxShadow: bordePresa(p) }} />)}</div>
                     </div>
                     <div className="gym-qr">
                       <div dangerouslySetInnerHTML={{ __html: qr[g.id] || "" }} />
@@ -105,8 +105,11 @@ export default function Ajustes() {
 
 function Editor({ ed, setEd, guardar, cancelar }: { ed: Ed; setEd: (e: Ed) => void; guardar: () => void; cancelar: () => void }) {
   const zona = (i: number, k: keyof ZonaEd, v: string) => setEd({ ...ed, zonas: ed.zonas.map((z, j) => (j === i ? { ...z, [k]: v } : z)) });
-  const presa = (i: number, k: keyof PresaEd, v: string) => setEd({ ...ed, presas: ed.presas.map((p, j) => (j === i ? { ...p, [k]: v } : p)) });
-  const parecidos = (i: number) => ed.presas.filter((q, j) => j !== i && dist(q.hex, ed.presas[i].hex) < 60).map((q) => q.nombre);
+  const presa = (i: number, k: keyof PresaEd, v: string | undefined) => setEd({ ...ed, presas: ed.presas.map((p, j) => (j === i ? { ...p, [k]: v } : p)) });
+  const parecidos = (i: number) => {
+    const p = ed.presas[i];
+    return ed.presas.filter((q, j) => j !== i && dist(q.hex, p.hex) < 60 && (!q.hex2 === !p.hex2) && (!p.hex2 || dist(q.hex2!, p.hex2) < 60)).map((q) => q.nombre);
+  };
   const cantidad = (n: number) => {
     const zonas = Array.from({ length: n }, (_, i) => ed.zonas[i] || { l: LETRAS[i], nombre: `Zona ${LETRAS[i]}` });
     setEd({ ...ed, zonas });
@@ -135,15 +138,21 @@ function Editor({ ed, setEd, guardar, cancelar }: { ed: Ed; setEd: (e: Ed) => vo
       </div>
 
       <h3 style={{ marginTop: 22 }}>Colores de presas</h3>
-      <p className="mut small" style={{ margin: "4px 0 10px" }}>Elige el color y escribe el texto que verá el cliente después de «Presas» (ej.: rojas, verde limón, de madera). El texto se pone negro o blanco solo, para que siempre se lea.</p>
+      <p className="mut small" style={{ margin: "4px 0 10px" }}>Elige el color y escribe el texto que verá el cliente después de «Presas» (ej.: rojas, verde limón, de madera). El texto se pone negro o blanco solo, para que siempre se lea. Si la presa es bicolor, toca «+ 2º color» y escribe ambos en el texto (ej.: rojas con blanco).</p>
       <div className="presas-ed">
         {ed.presas.map((p, i) => {
           const par = parecidos(i);
           return (
             <div key={i} className="ped">
               <input type="color" aria-label={`Color ${p.nombre}`} value={p.hex.toLowerCase()} onChange={(e) => presa(i, "hex", e.target.value.toUpperCase())} />
+              <div className="pcol2">
+                {p.hex2
+                  ? <><input type="color" aria-label={`Segundo color ${p.nombre}`} value={p.hex2.toLowerCase()} onChange={(e) => presa(i, "hex2", e.target.value.toUpperCase())} />
+                      <button type="button" className="x" aria-label="Quitar segundo color" title="Quitar segundo color" onClick={() => presa(i, "hex2", undefined)}>×</button></>
+                  : <button type="button" className="mas2" title="Agregar segundo color (presas bicolor)" onClick={() => presa(i, "hex2", p.hex.toUpperCase() === "#F5F4F0" ? "#1F1D20" : "#F5F4F0")}>+ 2º color</button>}
+              </div>
               <input aria-label="Texto de la presa" value={p.nombre} placeholder="rojas" onChange={(e) => presa(i, "nombre", e.target.value)} />
-              <span className="prev" style={{ background: p.hex, color: tinta(p.hex), boxShadow: claro(p.hex) ? "inset 0 0 0 1.5px #0003" : undefined }}>Presas {p.nombre || "…"}</span>
+              <span className="prev" style={estiloPresa(p)}>Presas {p.nombre || "…"}</span>
               <button type="button" className="btn chico" aria-label={`Quitar ${p.nombre}`} onClick={() => setEd({ ...ed, presas: ed.presas.filter((_, j) => j !== i) })}>Quitar</button>
               {par.length > 0 && <span className="small" style={{ color: "var(--rojo)", gridColumn: "1/-1" }}>Se parece mucho a: {par.join(", ")}. Los clientes podrían confundirlos.</span>}
             </div>

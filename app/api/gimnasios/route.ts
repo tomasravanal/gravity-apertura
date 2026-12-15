@@ -18,7 +18,7 @@ export async function GET() {
 export async function PUT(req: Request) {
   const s = await sesion();
   if (s?.r !== "jefe") return json({ error: "Solo los administradores configuran gimnasios." }, 403);
-  const b = (await req.json().catch(() => ({}))) as { id?: string; nombre?: string; zonas?: { l?: string; nombre?: string }[]; presas?: { id?: string; nombre?: string; hex?: string }[] };
+  const b = (await req.json().catch(() => ({}))) as { id?: string; nombre?: string; zonas?: { l?: string; nombre?: string }[]; presas?: { id?: string; nombre?: string; hex?: string; hex2?: string }[] };
   const nombre = txt(b.nombre, 60);
   if (!nombre) return json({ error: "Escribe el nombre del gimnasio." }, 400);
   const zonasIn = Array.isArray(b.zonas) ? b.zonas : [];
@@ -34,10 +34,12 @@ export async function PUT(req: Request) {
     const nom = txt(p.nombre, 30);
     const hex = String(p.hex || "").toUpperCase();
     if (!nom || !/^#[0-9A-F]{6}$/.test(hex)) return json({ error: "Cada color de presa necesita un texto y un color." }, 400);
+    const hex2 = String(p.hex2 || "").toUpperCase();
+    if (hex2 && !/^#[0-9A-F]{6}$/.test(hex2)) return json({ error: `El segundo color de «${nom}» no es válido.` }, 400);
     let id = txt(p.id, 40) || nom.charAt(0).toUpperCase() + nom.slice(1);
     while (usados.has(id)) id = `${id}-${Math.random().toString(36).slice(2, 5)}`;
     usados.add(id);
-    presas.push({ id, nombre: nom, hex });
+    presas.push(hex2 && hex2 !== hex ? { id, nombre: nom, hex, hex2 } : { id, nombre: nom, hex });
   }
   if (new Set(presas.map((p) => p.nombre.toLowerCase())).size !== presas.length) return json({ error: "Hay textos de presas repetidos." }, 400);
 

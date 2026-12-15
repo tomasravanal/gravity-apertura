@@ -3,7 +3,8 @@
 import { GIMNASIO } from "./protocolo";
 
 export type ZonaDef = { n: number; l: string; nombre: string }; // n: número interno, l: código corto (A, B…)
-export type PresaDef = { id: string; nombre: string; hex: string }; // nombre: texto que ve el cliente ("Presas {nombre}")
+// nombre: texto que ve el cliente ("Presas {nombre}"); hex2: segundo color opcional para presas bicolor
+export type PresaDef = { id: string; nombre: string; hex: string; hex2?: string };
 export type Gimnasio = { id: string; nombre: string; zonas: ZonaDef[]; presas: PresaDef[]; createdAt?: string };
 
 export const GYM_DEFECTO = "gravity";
@@ -40,6 +41,23 @@ export function tinta(hex: string) {
 }
 // Bordes visibles para colores muy claros (blanco) sobre tarjetas blancas
 export const claro = (hex: string) => tinta(hex) !== "#ffffff";
+
+// Muestra de color sin texto (puntos, círculos): bicolor en diagonal
+export function fondoPresa(p?: { hex: string; hex2?: string } | null) {
+  if (!p) return "var(--line)";
+  return p.hex2 ? `linear-gradient(135deg, ${p.hex} 50%, ${p.hex2} 50%)` : p.hex;
+}
+// Chip con texto: fondo del color principal (texto siempre legible) y un anillo interior del segundo color
+export function estiloPresa(p?: { hex: string; hex2?: string } | null, anillo = 4) {
+  if (!p) return {};
+  const sombras: string[] = [];
+  if (p.hex2) sombras.push(`inset 0 0 0 ${anillo}px ${p.hex2}`);
+  if (claro(p.hex) || (p.hex2 && claro(p.hex2))) sombras.push(`inset 0 0 0 ${p.hex2 ? anillo + 1.5 : 1.5}px #0003`);
+  return { background: p.hex, color: tinta(p.hex), boxShadow: sombras.join(", ") || undefined };
+}
+// Sombra de borde para muestras sin texto
+export const bordePresa = (p?: { hex: string; hex2?: string } | null) =>
+  p && (claro(p.hex) || (p.hex2 && claro(p.hex2))) ? "inset 0 0 0 1.5px #0004" : undefined;
 
 export const presaEn = (presas: PresaDef[] | undefined, id?: string) =>
   (presas?.length ? presas : PRESAS_BASE).find((p) => p.id === id) || PRESAS_BASE.find((p) => p.id === id);

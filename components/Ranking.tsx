@@ -1,5 +1,5 @@
 import { COLORES } from "@/lib/protocolo";
-import { ZONAS_BASE, presaEn, textoPresa, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
+import { ZONAS_BASE, fondoPresa, presaEn, textoPresa, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import { MIN_ESTRELLAS, codigo, estrellasDe, fmtEstrellas, ordenBoulders } from "@/lib/estado";
 import type { Zona } from "@/lib/types";
 
@@ -15,7 +15,7 @@ export function armarRanking(id: string, zonas: Record<number | string, Zona | n
       const e = estrellasDe(votos, z.n, bid);
       if (e.n < MIN_ESTRELLAS) continue;
       out.push({
-        key: `${z.n}-${bid}`, cod: codigo(z.l, b.n), color: b.color, nivel: b.nivel, linea: b.linea, presa: textoPresa(presaEn(presas, b.presa)), presaHex: presaEn(presas, b.presa)?.hex || "", zona: z.nombre, abridor: b.abridor, prom: e.prom, n: e.n,
+        key: `${z.n}-${bid}`, cod: codigo(z.l, b.n), color: b.color, nivel: b.nivel, linea: b.linea, presa: textoPresa(presaEn(presas, b.presa)), presaHex: presaEn(presas, b.presa) ? fondoPresa(presaEn(presas, b.presa)) : "", zona: z.nombre, abridor: b.abridor, prom: e.prom, n: e.n,
         foto: b.foto ? `/api/foto?id=${encodeURIComponent(id)}&n=${z.n}&b=${bid}&v=${b.foto}` : "",
       });
     }

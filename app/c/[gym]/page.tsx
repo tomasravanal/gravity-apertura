@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { aperturaEnMuro } from "@/lib/publico";
-import { claro, presaEn } from "@/lib/gimnasio";
+import { bordePresa, fondoPresa, presaEn } from "@/lib/gimnasio";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function Inicio({ params }: { params: Promise<{ gym: string
               <b>{z.l}</b>
               <span>{z.nombre}</span>
               <small>{bs.length} boulder{bs.length === 1 ? "" : "s"}</small>
-              <div className="cli-pts">{colores.slice(0, 8).map((c) => { const p = presaEn(gym.presas, c); return <i key={c} style={{ background: p?.hex, boxShadow: p && claro(p.hex) ? "inset 0 0 0 1.5px #0004" : undefined }} />; })}</div>
+              <div className="cli-pts">{colores.slice(0, 8).map((c) => { const p = presaEn(gym.presas, c); return <i key={c} style={{ background: fondoPresa(p), boxShadow: bordePresa(p) }} />; })}</div>
             </Link>
           ) : (
             <div key={z.n} className="cli-zona off"><b>{z.l}</b><span>{z.nombre}</span><small>Sin boulders</small></div>

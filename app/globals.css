@@ -366,3 +366,9 @@ input,select,textarea{background:var(--card)}
 .selgym{background:#ffffff14;color:#fff;border:1px solid #ffffff40;border-radius:99px;min-height:36px;padding:4px 12px;font-size:14px;width:auto;max-width:200px}
 .selgym option{color:#2a272b}
 @media(min-width:721px){.links{flex-wrap:wrap;overflow:visible;row-gap:6px}}
+.ped{grid-template-columns:52px 92px minmax(120px,1fr) minmax(140px,1fr) auto}
+.pcol2{display:flex;align-items:center;gap:4px}
+.pcol2 input[type=color]{padding:2px;height:44px;width:52px;cursor:pointer}
+.pcol2 .x{border:0;background:none;font-size:20px;line-height:1;color:var(--mut,#777);cursor:pointer;padding:4px}
+.pcol2 .mas2{border:1.5px dashed var(--line);background:none;border-radius:10px;height:44px;width:100%;font:inherit;font-size:13px;color:var(--mut,#777);cursor:pointer}
+@media(max-width:600px){.ped{grid-template-columns:52px 92px 1fr}.ped>button.btn{justify-self:end}.ped>input:not([type=color]){grid-column:1/-1;order:4}.ped .prev{order:5}.ped>span.small{order:6}}

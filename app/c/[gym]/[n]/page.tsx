@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { aperturaEnMuro } from "@/lib/publico";
 import { colorDe } from "@/lib/estado";
-import { presaEn, textoPresa } from "@/lib/gimnasio";
+import { fondoPresa, presaEn, textoPresa } from "@/lib/gimnasio";
 import { signo } from "@/lib/plan";
 import { YaCalificado } from "@/components/YaCalificado";
 
@@ -26,7 +26,7 @@ export default async function ZonaCli({ params }: { params: Promise<{ gym: strin
           const c = colorDe(b.color);
           return (
             <Link key={bid} href={`/c/${gym.id}/${n}/${bid}`} className="cli-b">
-              <span className="cli-presa" style={{ background: p?.hex || "var(--line)" }}>{!p && "?"}</span>
+              <span className="cli-presa" style={{ background: fondoPresa(p) }}>{!p && "?"}</span>
               <span className="cli-txt">
                 <b>{p ? textoPresa(p) : "Presas sin indicar"}</b>
                 <span className="chipt" style={{ background: c?.hex, color: c?.ink }}>{b.color} {signo(b.nivel)}{c ? ` · ${b.nivel === "-" ? c.menos : b.nivel === "+" ? c.mas : c.v}` : ""}</span>

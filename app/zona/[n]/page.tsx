@@ -6,7 +6,7 @@ import { Barra } from "@/components/Barra";
 import { Campo } from "@/components/Campo";
 import { api, fechaLarga } from "@/lib/cliente";
 import { comprimir, useCambios } from "@/lib/sync";
-import { PRESAS_BASE, ZONAS_BASE, claro, presaEn, textoPresa, tinta, zonaN, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
+import { PRESAS_BASE, ZONAS_BASE, estiloPresa, fondoPresa, presaEn, textoPresa, zonaN, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import {
   ABRIDOR_CHECKS, CIERRE, COLORES, DURANTE, NIVELES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, altLabel,
 } from "@/lib/protocolo";
@@ -364,7 +364,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, g
         <b>Boulder {b.n}</b>
         <span className="mut small" title="Código para la chapa y los reportes">{codigo(zonaL, b.n)}</span>
         {c && <span className="pill" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(b.nivel)} · {b.nivel === "-" ? c.menos : b.nivel === "+" ? c.mas : c.v}</span>}
-        {pr ? <span className="pill presa"><i style={{ background: pr.hex }} />{textoPresa(pr)}</span> : <span className="pill rojo">Falta color de presas</span>}
+        {pr ? <span className="pill presa"><i style={{ background: fondoPresa(pr) }} />{textoPresa(pr)}</span> : <span className="pill rojo">Falta color de presas</span>}
         <span className={`pill ${tonoEstado[e]}`}>{e === "Aprobado" ? "Aprobado" : e === "Abriendo" ? "No habilitado · abriendo" : e === "Por revisar" ? "No habilitado · por revisar" : e === "Falta jefe" ? "No habilitado · falta OK del jefe" : "Bloqueado"}</span>
         {b.linea && !abierto && <span className="mut small">{b.linea}</span>}
         <span className="flecha" />
@@ -381,7 +381,7 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, g
           <h4 style={{ marginTop: 10 }}>Color de presas</h4>
           <div className="chips">
             {presas.map((x) => (
-              <button key={x.id} className={`chip ${b.presa === x.id ? "on" : ""}`} style={{ background: x.hex, color: tinta(x.hex), boxShadow: claro(x.hex) ? "inset 0 0 0 1px #0003" : undefined }}
+              <button key={x.id} className={`chip ${b.presa === x.id ? "on" : ""}`} style={estiloPresa(x, 3)}
                 onClick={() => set(["presa"], b.presa === x.id ? "" : x.id)} aria-pressed={b.presa === x.id}>{x.nombre}</button>
             ))}
           </div>

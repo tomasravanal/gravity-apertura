@@ -3,7 +3,7 @@ import { json, sesion } from "@/lib/servidor";
 import { plantel as leerPlantel } from "@/lib/usuarios";
 import { gymDe, zonasDe, type ZonaDef } from "@/lib/gimnasio";
 import { gymActual, gymPorId, listarGyms } from "@/lib/gimnasios";
-import { zonaVacia, type Apertura, type Borrada, type Zona } from "@/lib/types";
+import { nombres, textoAbridores, zonaVacia, type Apertura, type Borrada, type Zona } from "@/lib/types";
 import { planBase, type Plan } from "@/lib/plan";
 
 export const dynamic = "force-dynamic";
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
   let id = fecha;
   let k = 2;
   while (usados.some((a) => a.id === id)) id = `${fecha}-${k++}`;
-  const ap: Apertura = { id, fecha, nombre: String(nombre || "").slice(0, 60), modalidad, gym: gym.id, zonasDef: gym.zonas, createdAt: new Date().toISOString(), ...limpiarEquipo(zonas, apoyo, gym.zonas) };
+  const ap: Apertura = { id, fecha, nombre: String(nombre || "").slice(0, 60), modalidad, gym: gym.id, zonasDef: gym.zonas, createdAt: new Date().toISOString(), ...limpiarEquipo(zonas, apoyo, gym.zonas, await leerPlantel()) };
   const nueva = ordenar([ap, ...lista]);
   // el giro rota el reparto en cada apertura nueva
   await set(K.plan(id), planBase(modalidad, undefined, lista.filter((a) => gymDe(a) === gym.id).length, gym.zonas));
@@ -64,25 +64,27 @@ export async function POST(req: Request) {
   return json({ ok: true, apertura: ap });
 }
 
-// Equipo de la apertura: un nombre por zona y la lista de apoyo
-function limpiarEquipo(zonas: unknown, apoyo: unknown, zdef: ZonaDef[]) {
-  const nom = (x: unknown) => String(x ?? "").trim().slice(0, 40);
-  const z: Record<string, string> = {};
+// Equipo de la apertura: uno o más abridores por zona y la lista de apoyo.
+// Solo personas de la lista de abridores (usuarios con rol Apertura), con su nombre tal como está guardado.
+function limpiarEquipo(zonas: unknown, apoyo: unknown, zdef: ZonaDef[], plantel: string[]) {
+  const valido = (x: unknown) => { const v = String(x ?? "").trim().toLowerCase(); return plantel.find((p) => p.toLowerCase() === v) || ""; };
+  const unicos = (l: unknown) => Array.from(new Set(nombres(l).map(valido).filter(Boolean)));
+  const z: Record<string, string[]> = {};
   if (zonas && typeof zonas === "object")
-    for (const { n } of zdef) { const v = nom((zonas as Record<string, unknown>)[n]); if (v) z[n] = v; }
-  const asignados = new Set(Object.values(z).map((x) => x.toLowerCase()));
-  const a = Array.from(new Set((Array.isArray(apoyo) ? apoyo : []).map(nom).filter((x) => x && !asignados.has(x.toLowerCase())))).slice(0, 30);
+    for (const { n } of zdef) { const v = unicos((zonas as Record<string, unknown>)[n]).slice(0, 10); if (v.length) z[n] = v; }
+  const asignados = new Set(Object.values(z).flat().map((x) => x.toLowerCase()));
+  const a = unicos(Array.isArray(apoyo) ? apoyo : []).filter((x) => !asignados.has(x.toLowerCase())).slice(0, 30);
   return { zonas: z, apoyo: a };
 }
 
-// Pone en cada zona el abridor que eligió el jefe (solo las que cambiaron)
-async function asignar(id: string, antes: Record<string, string>, ahora: Record<string, string>, zdef: ZonaDef[]) {
+// Pone en cada zona los abridores que eligió el jefe (solo las que cambiaron)
+async function asignar(id: string, antes: Apertura["zonas"], ahora: Apertura["zonas"], zdef: ZonaDef[]) {
   let cambio = false;
   for (const { n } of zdef) {
-    const a = antes[n] || "", b = ahora[n] || "";
-    if (a === b) continue;
+    const a = nombres(antes?.[n]), b = nombres(ahora?.[n]);
+    if (a.join("|") === b.join("|")) continue;
     cambio = true;
-    await update<Zona>(K.zona(id, n), (cur) => ({ ...zonaVacia(), ...(cur || {}), abridor: b, updatedAt: new Date().toISOString() }));
+    await update<Zona>(K.zona(id, n), (cur) => ({ ...zonaVacia(), ...(cur || {}), abridores: b, abridor: textoAbridores(b), updatedAt: new Date().toISOString() }));
   }
   if (cambio) await tocar(id);
 }
@@ -129,7 +131,7 @@ export async function DELETE(req: Request) {
 export async function PATCH(req: Request) {
   const s = await sesion();
   if (s?.r !== "jefe") return json({ error: "Solo el jefe de abridores puede hacer esto." }, 403);
-  const { accion, id, nombre, zonas, apoyo } = (await req.json().catch(() => ({}))) as { accion?: string; id?: string; nombre?: string; zonas?: unknown; apoyo?: unknown };
+  const { accion, id, nombre, zonas, apoyo, n, abridores } = (await req.json().catch(() => ({}))) as { accion?: string; id?: string; nombre?: string; zonas?: unknown; apoyo?: unknown; n?: unknown; abridores?: unknown };
   const [l0, p0] = await mget([K.aperturas, K.papelera]);
   const lista = (l0 as Apertura[]) || [];
   const pap = (p0 as Borrada[]) || [];
@@ -139,7 +141,16 @@ export async function PATCH(req: Request) {
   } else if (accion === "equipo") {
     const ap = lista.find((a) => a.id === id);
     if (!ap) return json({ error: "Esa apertura no existe." }, 404);
-    const eq = limpiarEquipo(zonas, apoyo, zonasDe(ap));
+    const eq = limpiarEquipo(zonas, apoyo, zonasDe(ap), await leerPlantel());
+    await set(K.aperturas, lista.map((a) => (a.id === id ? { ...a, ...eq } : a)));
+    await asignar(ap.id, ap.zonas || {}, eq.zonas, zonasDe(ap));
+  } else if (accion === "zona") {
+    // el jefe cambia los abridores de una sola zona desde su tarjeta
+    const ap = lista.find((a) => a.id === id);
+    if (!ap) return json({ error: "Esa apertura no existe." }, 404);
+    const nz = String(n ?? "");
+    if (!zonasDe(ap).some((z) => String(z.n) === nz)) return json({ error: "Zona inexistente." }, 404);
+    const eq = limpiarEquipo({ ...(ap.zonas || {}), [nz]: abridores }, ap.apoyo, zonasDe(ap), await leerPlantel());
     await set(K.aperturas, lista.map((a) => (a.id === id ? { ...a, ...eq } : a)));
     await asignar(ap.id, ap.zonas || {}, eq.zonas, zonasDe(ap));
   } else if (accion === "restaurar") {

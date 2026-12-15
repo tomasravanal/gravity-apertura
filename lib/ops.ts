@@ -1,13 +1,13 @@
 import { ABRIDOR_CHECKS, CIERRE, PREPARAR, REVISION_CHECKS } from "./protocolo";
 import { estadoBoulder, mismo } from "./estado";
 import { signo } from "./plan";
-import type { Boulder, Op, Sesion, Zona } from "./types";
+import { abridoresZona, nombres, textoAbridores, type Boulder, type Op, type Sesion, type Zona } from "./types";
 
 // Aplica cambios puntuales a una zona, con permisos, historial y tiempos.
 const SOLO_JEFE = (p: string[]) =>
   p[0] === "jefe" || (p[0] === "boulders" && (p[2] === "okJefe" || p[2] === "abridor")) || (p[0] === "reportes" && p[2] === "resuelto");
 
-const PERMITIDO = new Set(["abridor", "prep", "boulders", "cierre", "reportes", "jefe"]);
+const PERMITIDO = new Set(["abridor", "abridores", "prep", "boulders", "cierre", "reportes", "jefe"]);
 const MAX_HIST = 400;
 const txt = (items: { k: string; t: string }[], k: string) => items.find((i) => i.k === k)?.t.replace(/\.$/, "") || k;
 const corto = (t: unknown) => { const x = String(t ?? ""); return x.length > 70 ? x.slice(0, 67) + "…" : x; };
@@ -72,18 +72,28 @@ export function aplicar(z: Zona, ops: Op[], s: Sesion): Zona {
 
     // Reglas de identidad: nadie firma por otro
     if (p[0] === "abridor" && !jefe && v && !mismo(String(v), s.name)) throw new Error("Solo puedes ponerte tú como abridor de la zona.");
+    if (p[0] === "abridores") {
+      if (p.length !== 1 || o.op !== "set") throw new Error("Cambio no permitido.");
+      const nuevo = Array.from(new Set(nombres(v))).slice(0, 10);
+      const antes0 = abridoresZona(out);
+      // un abridor solo puede sumarse o salir él mismo
+      const dif = [...nuevo.filter((x) => !antes0.some((y) => mismo(x, y))), ...antes0.filter((x) => !nuevo.some((y) => mismo(x, y)))];
+      if (!jefe && dif.some((x) => !mismo(x, s.name))) throw new Error("Solo puedes sumarte o salir tú de la zona.");
+      (o as { value: unknown }).value = nuevo;
+      out.abridor = textoAbridores(nuevo);
+    }
     if (p[0] === "boulders") {
       const b = out.boulders?.[p[1]];
       if (p.length === 2 && o.op === "del") {
         if (!b) continue;
-        if (!jefe && !mismo(b.abridor, s.name) && !mismo(out.abridor, s.name))
+        if (!jefe && !mismo(b.abridor, s.name) && !abridoresZona(out).some((x) => mismo(x, s.name)))
           throw new Error("Solo quien abrió el boulder, el abridor de la zona o el jefe pueden borrarlo.");
       }
       if (p.length === 2 && o.op === "set") {
         const nb = v as Boulder;
         if (!nb || typeof nb !== "object") throw new Error("Boulder inválido.");
         // un boulder nuevo nace sin revisión y a nombre de quien lo crea
-        (o as { value: unknown }).value = { ...nb, abridor: jefe && nb.abridor ? nb.abridor : out.abridor || s.name, revisor: "", revChecks: {}, okJefe: false, t: {} };
+        (o as { value: unknown }).value = { ...nb, abridor: jefe && nb.abridor ? String(nb.abridor) : s.name, revisor: "", revChecks: {}, okJefe: false, t: {} };
       }
       if (p.length >= 3 && !b) throw new Error("Ese boulder ya no existe.");
       if (b && p[2] === "revisor") {

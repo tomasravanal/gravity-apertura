@@ -2,15 +2,16 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
-import { api, fechaLarga, hoy } from "@/lib/cliente";
+import { api, fechaCorta, fechaLarga, hoy } from "@/lib/cliente";
+import { Fecha } from "@/components/Fecha";
 import { useCambios } from "@/lib/sync";
 import { ListaRanking, armarRanking } from "@/components/Ranking";
-import { EquipoApertura, equipoInicial, type Eq } from "@/components/EquipoApertura";
+import { EquipoApertura, equipoDe, equipoInicial, type Eq } from "@/components/EquipoApertura";
 import { COLORES, META, MEZCLA_BASE, type Modalidad } from "@/lib/protocolo";
 import { ZONAS_BASE, elegirGym, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
 import { CLAVES, deClave, mezclaDe, signo, totalMezcla, totalPlan, totalZona, type Mezcla, type Plan } from "@/lib/plan";
 import { codigo, colorDe, estadoBoulder, lecturaVotos, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
-import { participantes, zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
+import { nombres, participantes, zonaVacia, type Apertura, type Borrada, type Sesion, type Zona } from "@/lib/types";
 
 type GymLite = { id: string; nombre: string; zonas: ZonaDef[] };
 type Datos = { sesion: Sesion | null; gimnasios?: GymLite[]; gym?: string; presas?: PresaDef[]; zonasDef?: ZonaDef[]; aperturas: Apertura[]; papelera?: Borrada[]; plantel?: string[]; id: string | null; zonas: Record<number, Zona>; plan: Plan | null; votos: Record<string, number> };
@@ -116,18 +117,18 @@ export default function Panel() {
           <div className="selap">
             {d && d.aperturas.length > 0 && (
               <select aria-label="Apertura" value={d.id || ""} onChange={(e) => { history.replaceState(null, "", `/?id=${e.target.value}`); setId(e.target.value); }}>
-                {d.aperturas.map((a) => <option key={a.id} value={a.id}>{a.fecha}{a.nombre ? ` · ${a.nombre}` : ""}</option>)}
+                {d.aperturas.map((a) => <option key={a.id} value={a.id}>{fechaCorta(a.fecha)}{a.nombre ? ` · ${a.nombre}` : ""}</option>)}
               </select>
             )}
             {d?.id && <a className="btn" href={`/api/export?id=${encodeURIComponent(d.id)}`}>Descargar registro (CSV)</a>}
             {jefe && <button className="btn" onClick={() => { setNueva((v) => !v); setEditar(false); setGymNueva(d?.gym || ""); setEqNueva(equipoInicial(d?.aperturas[0], d?.plantel || [])); }}>Nueva apertura</button>}
-            {jefe && d?.id && <button className="btn" onClick={() => { setEditar((v) => !v); setNueva(false); setConfirmar(false); setNuevoNombre(ap?.nombre || ""); setEqEdit({ zonas: ap?.zonas || {}, apoyo: ap?.apoyo || [] }); }}>Equipo, editar o eliminar</button>}
+            {jefe && d?.id && <button className="btn" onClick={() => { setEditar((v) => !v); setNueva(false); setConfirmar(false); setNuevoNombre(ap?.nombre || ""); setEqEdit(equipoDe(ap, d?.plantel || [])); }}>Equipo, editar o eliminar</button>}
           </div>
         </div>
         {jefe && nueva && (
           <div className="in sec fila" style={{ alignItems: "flex-end" }}>
             {(d?.gimnasios?.length || 0) > 1 && <div><label className="l" htmlFor="gn">Gimnasio</label><select id="gn" value={gymNueva || d?.gym} onChange={(e) => { setGymNueva(e.target.value); setEqNueva({ zonas: {}, apoyo: [] }); }}>{d?.gimnasios?.map((g) => <option key={g.id} value={g.id}>{g.nombre}</option>)}</select></div>}
-            <div><label className="l" htmlFor="f">Fecha</label><input id="f" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></div>
+            <div><label className="l" htmlFor="f">Fecha</label><Fecha id="f" value={fecha} onChange={setFecha} /></div>
             <div><label className="l" htmlFor="md">Modalidad</label><select id="md" value={modNueva} onChange={(e) => setModNueva(e.target.value as Modalidad)}><option value="Liga">Liga · {META.Liga} boulders</option><option value="Boulder Beats">Boulder Beats · {META["Boulder Beats"]} boulders</option></select></div>
             <div style={{ flex: 1, minWidth: 200 }}><label className="l" htmlFor="nm">Nombre (opcional)</label><input id="nm" value={nombre} placeholder="Ej.: Cambio de muro diciembre" onChange={(e) => setNombre(e.target.value)} /></div>
           </div>
@@ -405,7 +406,7 @@ export default function Panel() {
 
 function MiTurno({ ap, yo, zonas: ZONAS }: { ap: Apertura; yo: string; zonas: ZonaDef[] }) {
   if (!participantes(ap).length) return null;
-  const mia = Object.entries(ap.zonas || {}).find(([, v]) => v.toLowerCase() === yo.toLowerCase());
+  const mia = Object.entries(ap.zonas || {}).find(([, v]) => nombres(v).some((x) => x.toLowerCase() === yo.toLowerCase()));
   const z = mia ? ZONAS.find((x) => String(x.n) === mia[0]) : null;
   if (z) return <p className="in aviso bien">Hoy abres la <b>{z.nombre}</b>. <Link href={`/zona/${z.n}?id=${encodeURIComponent(ap.id)}`}>Ir a tu tarjeta</Link></p>;
   if ((ap.apoyo || []).some((v) => v.toLowerCase() === yo.toLowerCase())) return <p className="in aviso jefe">Hoy estás de <b>apoyo</b>: revisa boulders de otras zonas y ayuda donde haga falta.</p>;

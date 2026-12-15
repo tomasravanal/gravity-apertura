@@ -26,7 +26,8 @@ export type Evento = { at: string; who: string; txt: string };
 export type Reporte = { texto: string; autor: string; at: string; resuelto: boolean };
 
 export type Zona = {
-  abridor: string;
+  abridor: string; // texto para mostrar (nombres separados por coma)
+  abridores?: string[]; // quienes abren la zona (puede ser más de uno)
   modalidad: "Liga" | "Boulder Beats";
   prep: Flags;
   boulders: Record<string, Boulder>;
@@ -43,13 +44,22 @@ export type Apertura = {
   id: string; fecha: string; nombre: string; modalidad?: "Liga" | "Boulder Beats"; createdAt: string;
   gym?: string; // gimnasio (aperturas antiguas: el de por defecto)
   zonasDef?: ZonaDef[]; // zonas del gimnasio al crear la apertura
-  zonas?: Record<string, string>; // quién abre cada zona en esta apertura
+  zonas?: Record<string, string | string[]>; // quiénes abren cada zona (antes: un solo nombre)
   apoyo?: string[]; // quienes participan sin zona propia (revisan, ayudan)
 };
 
+// Lista de nombres, acepta el formato antiguo (un solo texto)
+export const nombres = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+// Quiénes abren la zona n según la apertura
+export const abridoresAp = (a: Apertura | null | undefined, n: number | string) => nombres(a?.zonas?.[String(n)]);
+// Quiénes abren una zona según su tarjeta (zonas antiguas: un solo nombre)
+export const abridoresZona = (z?: Zona | null) => (z?.abridores?.length ? z.abridores : nombres(z?.abridor));
+export const textoAbridores = (l: string[]) => (l.length <= 1 ? l[0] || "" : `${l.slice(0, -1).join(", ")} y ${l[l.length - 1]}`);
+
 // Personas que participan en la apertura. Vacío = apertura antigua, sin restricción.
 export const participantes = (a?: Apertura | null) =>
-  Array.from(new Set([...Object.values(a?.zonas || {}), ...(a?.apoyo || [])].map((x) => x.trim()).filter(Boolean)));
+  Array.from(new Set([...Object.values(a?.zonas || {}).flatMap(nombres), ...(a?.apoyo || [])].map((x) => x.trim()).filter(Boolean)));
 export const participa = (a: Apertura | null | undefined, nombre: string) => {
   const p = participantes(a);
   return !p.length || p.some((x) => x.toLowerCase() === nombre.trim().toLowerCase());

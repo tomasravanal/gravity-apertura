@@ -372,3 +372,10 @@ input,select,textarea{background:var(--card)}
 .pcol2 .x{border:0;background:none;font-size:20px;line-height:1;color:var(--mut,#777);cursor:pointer;padding:4px}
 .pcol2 .mas2{border:1.5px dashed var(--line);background:none;border-radius:10px;height:44px;width:100%;font:inherit;font-size:13px;color:var(--mut,#777);cursor:pointer}
 @media(max-width:600px){.ped{grid-template-columns:52px 92px 1fr}.ped>button.btn{justify-self:end}.ped>input:not([type=color]){grid-column:1/-1;order:4}.ped .prev{order:5}.ped>span.small{order:6}}
+.personas{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:1;min-width:0}
+.persona{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1.5px solid var(--line);border-radius:99px;padding:4px 4px 4px 12px;font-weight:600;font-size:14px}
+.persona button{border:0;background:#0000000f;border-radius:50%;width:24px;height:24px;line-height:1;font-size:16px;cursor:pointer;color:inherit}
+.personas select{width:auto;flex:0 1 auto;padding:6px 10px;font-size:14px;min-height:36px}
+.fecha-in{position:relative;min-width:150px}
+.fecha-in input[type=date]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.fecha-in svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;opacity:.6}

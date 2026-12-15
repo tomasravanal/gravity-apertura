@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import { Barra } from "@/components/Barra";
-import { api, fechaLarga } from "@/lib/cliente";
+import { api, fechaCorta, fechaLarga } from "@/lib/cliente";
 import { colorDe, fmtEstrellas } from "@/lib/estado";
 import { signo } from "@/lib/plan";
 import { tipoDe } from "@/lib/incidentes";
@@ -139,7 +139,7 @@ function Serie({ f }: { f: ResAbridor }) {
       {s.map((p) => {
         const prom = p.nest ? p.estrellas / p.nest : 0;
         return (
-          <div key={p.id} title={`${p.fecha}: ${p.boulders} boulders${p.nest ? ` · ${fmtEstrellas(prom)}★` : ""}${p.incidentes ? ` · ${p.incidentes} incidente(s)` : ""}`}>
+          <div key={p.id} title={`${fechaCorta(p.fecha)}: ${p.boulders} boulders${p.nest ? ` · ${fmtEstrellas(prom)}★` : ""}${p.incidentes ? ` · ${p.incidentes} incidente(s)` : ""}`}>
             {p.incidentes > 0 && <i className="pto" />}
             <span style={{ height: `${prom ? 8 + (prom / 5) * 40 : 4}px`, opacity: prom ? 1 : 0.3 }} />
           </div>

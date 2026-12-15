@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { Campo } from "@/components/Campo";
+import { ElegirPersonas } from "@/components/EquipoApertura";
 import { api, fechaLarga } from "@/lib/cliente";
 import { comprimir, useCambios } from "@/lib/sync";
 import { PRESAS_BASE, ZONAS_BASE, estiloPresa, fondoPresa, presaEn, textoPresa, zonaN, type PresaDef, type ZonaDef } from "@/lib/gimnasio";
@@ -12,7 +13,7 @@ import {
 } from "@/lib/protocolo";
 import { alturaInfo, codigo, estrellasDe, fmtEstrellas, colorDe, estadoBoulder, lecturaVotos, mismo, necesitaJefe, ordenBoulders, resumenZona, ritmo, tonoEstado, votosDe } from "@/lib/estado";
 import { cobertura, nombreSlot, signo, slotsZona, type Plan } from "@/lib/plan";
-import { zonaVacia, type Apertura, type Boulder, type Op, type Sesion, type Zona } from "@/lib/types";
+import { abridoresAp, abridoresZona, textoAbridores, zonaVacia, type Apertura, type Boulder, type Op, type Sesion, type Zona } from "@/lib/types";
 
 const PH = ["#8BCB4C", "#d8b81a", "#375B9A", "#DD4236", "#8645A6", "#231F20"];
 
@@ -42,6 +43,7 @@ export default function ZonaPage() {
   const [id, setId] = useState<string | null>(null);
   const [s, setS] = useState<Sesion | null>(null);
   const [ap, setAp] = useState<Apertura | null>(null);
+  const [plantel, setPlantel] = useState<string[]>([]);
   const [z, setZ] = useState<Zona | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [votos, setVotos] = useState<Record<string, number>>({});
@@ -66,8 +68,8 @@ export default function ZonaPage() {
   const cargar = useCallback(async () => {
     if (!id) return;
     try {
-      const j = await api<{ sesion: Sesion; apertura: Apertura; zonasDef: ZonaDef[]; presas: PresaDef[]; zona: Zona; plan: Plan; votos: Record<string, number> }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
-      setS(j.sesion); setAp(j.apertura); setZdef(j.zonasDef); setPresas(j.presas?.length ? j.presas : PRESAS_BASE); setPlan(j.plan); setVotos(j.votos || {});
+      const j = await api<{ sesion: Sesion; apertura: Apertura; zonasDef: ZonaDef[]; presas: PresaDef[]; zona: Zona; plan: Plan; votos: Record<string, number>; plantel?: string[] }>(`/api/zona?id=${encodeURIComponent(id)}&n=${n}`);
+      setS(j.sesion); setAp(j.apertura); setZdef(j.zonasDef); setPresas(j.presas?.length ? j.presas : PRESAS_BASE); setPlan(j.plan); setVotos(j.votos || {}); setPlantel(j.plantel || []);
       servidor.current = j.zona;
       pintar();
     } catch (e) { setToast((e as Error).message); }
@@ -137,7 +139,13 @@ export default function ZonaPage() {
   const r = resumenZona(z);
   const bs = ordenBoulders(z);
   const yo = s.name;
-  const soyAbridor = z.abridor && mismo(z.abridor, yo);
+  const abZ = abridoresZona(z);
+  const soyAbridor = abZ.some((x) => mismo(x, yo));
+  const asignadaJefe = abridoresAp(ap, n).length > 0;
+  const cambiarAbridores = async (l: string[]) => {
+    try { await api("/api/aperturas", { method: "PATCH", body: JSON.stringify({ accion: "zona", id, n, abridores: l }) }); await cargar(); }
+    catch (e) { setToast((e as Error).message); }
+  };
   const slots = slotsZona(plan, n);
   const cub = cobertura(slots, bs.map(([, b]) => b));
   const meta = slots.length;
@@ -147,7 +155,7 @@ export default function ZonaPage() {
     const sig = bs.reduce((m, [, b]) => Math.max(m, b.n), 0) + 1;
     const libre = slots.find((_, i) => !cub[i]);
     const b: Boulder = {
-      n: sig, color: libre?.color || "", nivel: libre?.nivel || "", altura: "", linea: "", abridor: z.abridor || yo, abridorChecks: {}, revisor: "", revChecks: {},
+      n: sig, color: libre?.color || "", nivel: libre?.nivel || "", altura: "", linea: "", abridor: soyAbridor || !abZ.length ? yo : abZ[0], abridorChecks: {}, revisor: "", revChecks: {},
       expuesto: false, okJefe: false, obs: "", createdAt: new Date().toISOString(),
     };
     const id2 = uid();
@@ -174,13 +182,14 @@ export default function ZonaPage() {
           {(() => { const rt = ritmo(z, meta); return rt ? <p className="small mut" style={{ margin: "6px 0 0" }}>Ritmo: ~{rt.min} min por boulder aprobado{rt.fin ? ` · a este ritmo termina cerca de las ${rt.fin.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}` : " · meta cumplida"}.</p> : null; })()}
           <div className="meta">
             <div>
-              <label className="l" htmlFor="ab">Abridor responsable{ap?.zonas?.[n] ? " · asignado por el jefe" : ""}</label>
-              <div className="fila" style={{ flexWrap: "nowrap" }}>
+              <label className="l" htmlFor="ab">{abZ.length > 1 ? "Abridores responsables" : "Abridor responsable"}{asignadaJefe ? " · asignado por el jefe" : ""}</label>
+              <div className="fila">
                 {jefe
-                  ? <Campo id="ab" value={z.abridor} placeholder="Nombre" onSave={(v) => set(["abridor"], v.trim())} />
-                  : <div id="ab" style={{ fontSize: 18, fontWeight: 600, paddingTop: 8, flex: 1 }}>{z.abridor || <span className="mut">Sin abridor</span>}</div>}
-                {!soyAbridor && !ap?.zonas?.[n] && <button className="btn chico" onClick={() => set(["abridor"], yo)}>Soy yo</button>}
+                  ? <ElegirPersonas id="ab" lista={plantel} elegidos={abZ} vacio="Sin abridor" onChange={cambiarAbridores} />
+                  : <div id="ab" style={{ fontSize: 18, fontWeight: 600, paddingTop: 8, flex: 1 }}>{textoAbridores(abZ) || <span className="mut">Sin abridor</span>}</div>}
+                {!jefe && !soyAbridor && !asignadaJefe && <button className="btn chico" onClick={() => set(["abridores"], [...abZ, yo])}>Me sumo a esta zona</button>}
               </div>
+              {jefe && !plantel.length && <p className="small mut" style={{ margin: "4px 0 0" }}>Crea abridores en <Link href="/usuarios">Usuarios</Link> (rol Apertura) para elegirlos.</p>}
             </div>
             <div>
               <span className="l">Modalidad</span>
@@ -232,7 +241,7 @@ export default function ZonaPage() {
             </p>
             {!r.prepOk && <div className="aviso mal">Termina la preparación de la zona antes de instalar.</div>}
             {bs.map(([bid, b]) => (
-              <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} ap={id!} zona={n} votos={votosDe(votos, n, bid)} estrellas={estrellasDe(votos, n, bid)}
+              <BoulderCard key={bid} bid={bid} b={b} yo={yo} jefe={jefe} abZ={abZ.length ? abZ : plantel} ap={id!} zona={n} votos={votosDe(votos, n, bid)} estrellas={estrellasDe(votos, n, bid)}
                 presas={presas} zonaL={zinfo?.l || String(n)}
                 gemelos={bs.filter(([k, x]) => k !== bid && x.presa && x.presa === b.presa).map(([, x]) => x)}
                 avisar={setToast} recargar={cargar}
@@ -329,9 +338,9 @@ function Req({ ok, t }: { ok: boolean; t: string }) {
   return <li style={{ color: ok ? undefined : "var(--rojo)" }}>{ok ? "✓ " : "✗ "}{t}</li>;
 }
 
-function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, gemelos, presas, zonaL, avisar, recargar }: {
+function BoulderCard({ bid, b, yo, jefe, abZ, set, del, ap, zona, votos, estrellas, gemelos, presas, zonaL, avisar, recargar }: {
   bid: string; b: Boulder; yo: string; jefe: boolean; gemelos: Boulder[]; presas: PresaDef[]; zonaL: string;
-  set: (p: string[], v: unknown) => void; del: () => void;
+  abZ: string[]; set: (p: string[], v: unknown) => void; del: () => void;
   ap: string; zona: number; votos: { facil: number; justo: number; dificil: number }; estrellas: { n: number; prom: number };
   avisar: (t: string) => void; recargar: () => void;
 }) {
@@ -416,7 +425,13 @@ function BoulderCard({ bid, b, yo, jefe, set, del, ap, zona, votos, estrellas, g
         </div>
 
         <div className="col">
-          <h4>Abridor: {b.abridor || "—"}</h4>
+          {jefe && abZ.length > 1
+            ? <h4 className="fila" style={{ gap: 8 }}>Abridor:
+                <select aria-label="Abridor del boulder" style={{ width: "auto", padding: "4px 8px" }} value={b.abridor} onChange={(ev) => set(["abridor"], ev.target.value)}>
+                  {!abZ.some((x) => mismo(x, b.abridor)) && <option value={b.abridor}>{b.abridor || "—"}</option>}
+                  {abZ.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select></h4>
+            : <h4>Abridor: {b.abridor || "—"}</h4>}
           {ABRIDOR_CHECKS.map((i) => (
             <label key={i.k} className={`it ${b.abridorChecks?.[i.k] ? "done" : ""}`}>
               <input type="checkbox" checked={!!b.abridorChecks?.[i.k]} onChange={(ev) => set(["abridorChecks", i.k], ev.target.checked)} />

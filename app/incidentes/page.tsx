@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
-import { api, fechaLarga } from "@/lib/cliente";
+import { api, fechaHora, fechaCorta, fechaLarga } from "@/lib/cliente";
 import { elegirGym, zonaN, zonasDe } from "@/lib/gimnasio";
 import { codigo, ordenBoulders } from "@/lib/estado";
 import { GRAVEDADES, TIPOS, tipoDe, type Gravedad, type Incidente } from "@/lib/incidentes";
-import type { Apertura, Sesion, Zona } from "@/lib/types";
+import { abridoresZona, type Apertura, type Sesion, type Zona } from "@/lib/types";
 
 type Datos = { sesion: Sesion; gym: string; gimnasios: { id: string; nombre: string }[]; incidentes: Incidente[]; aperturas: Apertura[]; equipo: string[] };
 const TONO: Record<Gravedad, string> = { leve: "gris", media: "amarillo", grave: "rojo" };
@@ -50,7 +50,8 @@ export default function Incidentes() {
     api<{ zona: Zona }>(`/api/zona?id=${encodeURIComponent(apertura)}&n=${zona}`).then(({ zona: z }) => {
       const l = zonaN(zonasDe(d?.aperturas.find((a) => a.id === apertura)), zona)?.l || zona;
       setBoulders(ordenBoulders(z).map(([, b]) => ({ cod: codigo(l, b.n), abridor: b.abridor, txt: `${codigo(l, b.n)} · ${b.color || "sin color"}${b.nivel ? ` ${b.nivel === "+" ? "+" : "−"}` : ""}${b.abridor ? ` · ${b.abridor}` : ""}` })));
-      if (z.abridor && !abridor) setAbridor(z.abridor);
+      const abz = abridoresZona(z);
+      if (abz.length === 1 && !abridor) setAbridor(abz[0]);
     }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apertura, zona]);
@@ -105,7 +106,7 @@ export default function Incidentes() {
                 </select></div>}
               <div><label className="l" htmlFor="ia">Apertura</label>
                 <select id="ia" value={apertura} onChange={(e) => setApertura(e.target.value)}>
-                  {d?.aperturas.map((a) => <option key={a.id} value={a.id}>{a.fecha}{a.nombre ? ` · ${a.nombre}` : ""}</option>)}
+                  {d?.aperturas.map((a) => <option key={a.id} value={a.id}>{fechaCorta(a.fecha)}{a.nombre ? ` · ${a.nombre}` : ""}</option>)}
                 </select></div>
               <div><label className="l" htmlFor="iz">Zona</label>
                 <select id="iz" value={zona} onChange={(e) => setZona(e.target.value)}>
@@ -118,8 +119,11 @@ export default function Incidentes() {
                   {boulders.map((b) => <option key={b.cod} value={b.cod}>{b.txt}</option>)}
                 </select></div>
               <div><label className="l" htmlFor="ip">Abridor involucrado</label>
-                <input id="ip" list="eq" value={abridor} onChange={(e) => setAbridor(e.target.value)} placeholder="Opcional" />
-                <datalist id="eq">{nombres.map((n) => <option key={n} value={n} />)}</datalist></div>
+                <select id="ip" value={abridor} onChange={(e) => setAbridor(e.target.value)}>
+                  <option value="">Nadie en particular</option>
+                  {abridor && !(d?.equipo || []).some((n) => n.toLowerCase() === abridor.toLowerCase()) && <option value={abridor}>{abridor}</option>}
+                  {(d?.equipo || []).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select></div>
             </div>
             <label className="l" style={{ marginTop: 12 }}>Tipo</label>
             <div className="tipos">
@@ -175,7 +179,7 @@ function Tarjeta({ i, jefe, cambiar, borrar, zona }: { i: Incidente; zona: strin
       </div>
       <p style={{ margin: "10px 0 6px" }}>{i.desc}</p>
       <p className="mut small" style={{ margin: 0 }}>
-        {i.abridor ? <>Involucrado: <b>{i.abridor}</b> · </> : null}Lo registró {i.reporta} el {new Date(i.at).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+        {i.abridor ? <>Involucrado: <b>{i.abridor}</b> · </> : null}Lo registró {i.reporta} el {fechaHora(i.at)}
       </p>
       {i.estado === "cerrado" && i.accion && <p className="aviso bien"><b>Acción acordada:</b> {i.accion} <span className="mut">({i.cerradoPor})</span></p>}
       {i.estado === "abierto" && !jefe && <p className="aviso jefe">Sugerencia: {t.apoyo}</p>}

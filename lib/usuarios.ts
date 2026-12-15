@@ -41,7 +41,9 @@ export const olvidarCache = () => { cache = null; };
 export async function plantel(): Promise<string[]> {
   const [us, viejos] = await Promise.all([listar(), get<string[]>(K.abridores)]);
   const out: string[] = [];
-  for (const n of [...us.filter((u) => u.rol !== "recepcion").map((u) => u.nombre), ...(viejos || [])])
+  // Abridores = usuarios con rol Apertura. La lista antigua solo sirve mientras no haya usuarios de apertura.
+  const ab = us.filter((u) => u.rol === "apertura").map((u) => u.nombre);
+  for (const n of ab.length ? ab : viejos || [])
     if (!out.some((x) => x.toLowerCase() === n.toLowerCase())) out.push(n);
   return out.sort((a, b) => a.localeCompare(b));
 }

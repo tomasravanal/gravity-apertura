@@ -30,18 +30,15 @@ export type Item = { k: string; t: string };
 // ── Información de apoyo para abridores (se muestra en la Guía, no son checks) ──
 export const PREPARAR: Item[] = [
   { k: "vecinos", t: "Coordina con las zonas vecinas: nadie trabaja ni pasa debajo de tu muro." },
-  { k: "desmontar", t: "Desmonta los boulders anteriores y baja las presas fuera de las colchonetas." },
   { k: "muro", t: "Revisa a la vista el muro, los volúmenes y los insertos." },
-  { k: "tornillos", t: "Tornillo cortado, deformado, oxidado o suelto: se saca y ese punto queda fuera de uso hasta reemplazarlo." },
-  { k: "colchonetas", t: "Colchonetas unidas, sin huecos y cubriendo toda la caída." },
+  { k: "tornillos", t: "Revisa y quita todos los tornillos cortados o peligrosos antes de abrir." },
   { k: "herramientas", t: "Herramientas en buen estado y adecuadas al trabajo." },
 ];
 
 export const DURANTE: string[] = [
-  "Presa sin grietas ni desgaste y compatible con la fijación.",
+  "Presa en buen estado, sin desgaste de color y compatible con la fijación.",
   "Tornillo, arandela y torque del fabricante. Sin sobreapretar ni usar tornillos desconocidos.",
   "Tornillo turbo: con sus 2 tornillos de refuerzo cuando la presa lo indique. No reemplazan al principal.",
-  "Cada presa probada a mano: no gira ni se mueve.",
   "Colchonetas libres de herramientas, presas y tornillos.",
   "Si alguien se pone debajo mientras instalas, se detiene el trabajo.",
 ];
@@ -49,8 +46,8 @@ export const DURANTE: string[] = [
 // Antes de dar por terminado un boulder
 export const AL_TERMINAR_BOULDER: string[] = [
   "Prueba o simula la secuencia completa.",
-  "Evalúa las caídas desde los puntos más altos y exigentes.",
-  "Pon la chapa del color: firme y visible desde el inicio.",
+  "Evalúa las caídas más expuestas, desde los puntos más altos y exigentes.",
+  "Pon la chapa de color firme y visible en el inicio y en el top del boulder.",
   "Ingresa el boulder en la app: color de chapa, nivel − o + y color de presas.",
 ];
 

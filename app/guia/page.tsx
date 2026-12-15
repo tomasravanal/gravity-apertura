@@ -2,7 +2,7 @@ import { Barra } from "@/components/Barra";
 import { Escalera } from "@/components/Escalera";
 import { Icono } from "@/components/Icono";
 import { sesion } from "@/lib/servidor";
-import { AL_TERMINAR_BOULDER, ALTURA_NOTA, CAIDAS, CHAPA, CIERRE, COLORES, DURANTE, MODALIDADES, NIVELES_NOTA, PARES, PARES_NOTA, PREPARAR, REGLAS, REVISION_CHECKS, ZONA_CHECKS } from "@/lib/protocolo";
+import { AL_TERMINAR_BOULDER, ALTURA_NOTA, CAIDAS, CHAPA, CIERRE, COLORES, DURANTE, MODALIDADES, NIVELES_NOTA, PARES, PARES_NOTA, PREPARAR, REVISION_CHECKS, ZONA_CHECKS } from "@/lib/protocolo";
 import { BotonImprimir } from "@/components/BotonImprimir";
 
 export const dynamic = "force-dynamic";
@@ -23,12 +23,6 @@ export default async function Guia() {
           </div>
         </div>
       </header>
-      <section className="band white">
-        <div className="in">
-          <h2>Tres reglas que no se negocian</h2>
-          <div className="g-reglas">{REGLAS.map((r) => <div key={r[0]} className="box"><b>{r[0]}</b><p>{r[1]}</p></div>)}</div>
-        </div>
-      </section>
       <section className="band">
         <div className="in">
           <h2>Cómo trabajar tu zona</h2>

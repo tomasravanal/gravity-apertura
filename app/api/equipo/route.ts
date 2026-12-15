@@ -1,5 +1,6 @@
 import { K, get, hgetall, mget, set } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
+import { plantel } from "@/lib/usuarios";
 import { ZONAS } from "@/lib/protocolo";
 import type { Apertura, Zona } from "@/lib/types";
 
@@ -10,7 +11,7 @@ type Fila = { nombre: string; boulders: number; porColor: Record<string, number>
 // GET: lista del equipo y lo que abrió cada abridor en todas las aperturas
 export async function GET() {
   const s = await sesion();
-  const lista = (await get<string[]>(K.abridores)) || [];
+  const lista = await plantel();
   const aps = (await get<Apertura[]>(K.aperturas)) || [];
   const filas: Record<string, Fila> = {};
   const fila = (n: string) => (filas[n.toLowerCase()] ||= { nombre: n, boulders: 0, porColor: {}, aprobados: 0, revisados: 0, votos: { facil: 0, justo: 0, dificil: 0 }, estrellas: 0, nest: 0 });

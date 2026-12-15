@@ -9,7 +9,7 @@ export type Incidente = {
   apertura: string; // id de la apertura
   fecha: string; // fecha de la apertura
   zona: number | null;
-  boulder: string; // código, ej. Z1-02
+  boulder: string; // código, ej. A-02
   abridor: string; // persona involucrada (puede quedar vacío)
   tipo: string;
   gravedad: Gravedad;

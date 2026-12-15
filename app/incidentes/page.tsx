@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Barra } from "@/components/Barra";
 import { api, fechaLarga } from "@/lib/cliente";
-import { ZONAS } from "@/lib/protocolo";
+import { ZONAS, letra } from "@/lib/protocolo";
 import { codigo, ordenBoulders } from "@/lib/estado";
 import { GRAVEDADES, TIPOS, tipoDe, type Gravedad, type Incidente } from "@/lib/incidentes";
 import type { Apertura, Sesion, Zona } from "@/lib/types";
@@ -125,7 +125,7 @@ export default function Incidentes() {
               {GRAVEDADES.map((g) => <button type="button" key={g.k} className={`btn chico ${gravedad === g.k ? (g.k === "grave" ? "peligro" : "pri") : ""}`} onClick={() => setGravedad(g.k)}>{g.t}</button>)}
             </div>
             <label className="l" htmlFor="idesc" style={{ marginTop: 12 }}>Qué pasó</label>
-            <textarea id="idesc" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Ej.: la presa de salida del Z3-04 giró al cargarla en la revisión. No hubo caída." />
+            <textarea id="idesc" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Ej.: la presa de salida del C-04 giró al cargarla en la revisión. No hubo caída." />
             <div className="fila" style={{ marginTop: 12 }}>
               <button className="btn pri" disabled={!tipo || !desc.trim() || !apertura}>Registrar</button>
               {!jefe && <span className="mut small">Lo ve el jefe de abridores y la persona involucrada.</span>}
@@ -166,7 +166,7 @@ function Tarjeta({ i, jefe, cambiar, borrar }: { i: Incidente; jefe: boolean; ca
           <b>{t.t}</b>
           {i.estado === "cerrado" ? <span className="pill verde">Cerrado</span> : <span className="pill morado">Abierto</span>}
         </div>
-        <span className="mut small">Apertura {fechaLarga(i.fecha)}{i.zona ? ` · Zona ${i.zona}` : ""}{i.boulder ? ` · ${i.boulder}` : ""}</span>
+        <span className="mut small">Apertura {fechaLarga(i.fecha)}{i.zona ? ` · Zona ${letra(i.zona)}` : ""}{i.boulder ? ` · ${i.boulder}` : ""}</span>
       </div>
       <p style={{ margin: "10px 0 6px" }}>{i.desc}</p>
       <p className="mut small" style={{ margin: 0 }}>

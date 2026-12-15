@@ -143,6 +143,7 @@ export const K = {
   aperturas: "ga:aperturas",
   papelera: "ga:papelera",
   incidentes: "ga:incidentes",
+  usuarios: "ga:usuarios",
   nota: (id: string) => `ga:nota:${id}`,
   abridores: "ga:abridores",
   zona: (id: string, n: number | string) => `ga:z:${id}:${n}`,

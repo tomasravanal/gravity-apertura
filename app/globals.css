@@ -334,3 +334,14 @@ input,select,textarea{background:var(--card)}
 .gracias>b{font-size:24px}
 .g-ico{width:64px;height:64px;border-radius:50%;background:var(--verde);color:#1d2a10;display:grid;place-items:center;font-size:34px;font-weight:800}
 .rk .rk-presa{border-radius:50%;box-shadow:inset 0 0 0 2px #0002}
+
+.quien .rol{opacity:.7}
+@media(max-width:420px){.quien .rol{display:none}}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.rolbtn{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);cursor:pointer}
+.rolbtn span{font-size:13px;color:var(--mut)}
+.rolbtn.on{border-color:var(--ink);background:var(--card)}
+.usrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.usr{margin-top:0}
+.ini-u{width:40px;height:40px;border-radius:50%;background:var(--dark);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+@media(min-width:721px) and (max-width:1260px){.barra{gap:8px}.links{gap:4px}.links a{padding:7px 11px;font-size:14px}.quien .rol{display:none}}

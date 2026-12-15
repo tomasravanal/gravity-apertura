@@ -162,8 +162,8 @@ function Lecciones({ a, jefe, onGuardar }: { a: ResAp; jefe: boolean; onGuardar:
   return (
     <div>
       <div className="lecc">
-        <div><label className="l" htmlFor={`b-${a.id}`}>Qué salió bien</label><textarea id={`b-${a.id}`} rows={3} value={bien} onChange={(e) => setBien(e.target.value)} placeholder="Ej.: la zona 4 terminó a tiempo con revisión cruzada completa." /></div>
-        <div><label className="l" htmlFor={`m-${a.id}`}>Qué mejorar la próxima vez</label><textarea id={`m-${a.id}`} rows={3} value={mejorar} onChange={(e) => setMejorar(e.target.value)} placeholder="Ej.: faltaron llaves de 10 en la zona 2; los azules + quedaron duros." /></div>
+        <div><label className="l" htmlFor={`b-${a.id}`}>Qué salió bien</label><textarea id={`b-${a.id}`} rows={3} value={bien} onChange={(e) => setBien(e.target.value)} placeholder="Ej.: la zona D terminó a tiempo con revisión cruzada completa." /></div>
+        <div><label className="l" htmlFor={`m-${a.id}`}>Qué mejorar la próxima vez</label><textarea id={`m-${a.id}`} rows={3} value={mejorar} onChange={(e) => setMejorar(e.target.value)} placeholder="Ej.: faltaron llaves de 10 en la zona B; los azules + quedaron duros." /></div>
       </div>
       <div className="fila" style={{ marginTop: 8 }}>
         <button className="btn pri chico" onClick={async () => {

@@ -9,11 +9,10 @@ type Datos = { sesion: Sesion; lista: string[]; aperturas: number; filas: Fila[]
 
 export default function Equipo() {
   const [d, setD] = useState<Datos | null>(null);
-  const [txt, setTxt] = useState("");
   const [msg, setMsg] = useState("");
   const cargar = async () => {
     const j = await api<Datos>("/api/equipo");
-    setD(j); setTxt(j.lista.join("\n"));
+    setD(j);
   };
   useEffect(() => { cargar().catch((e) => setMsg(e.message)); }, []);
   const jefe = d?.sesion?.r === "jefe";
@@ -28,6 +27,7 @@ export default function Equipo() {
       </header>
       <section className="band" style={{ paddingTop: 0 }}>
         <div className="in">
+          {msg && <p className="aviso mal">{msg}</p>}
           <div className="scroll">
             <table className="tabla">
               <thead><tr><th>Abridor</th><th>Boulders</th><th>Aprobados</th><th>Revisó</th><th>Colores y niveles</th><th>Votos fácil / justo / difícil</th><th>Estrellas</th></tr></thead>
@@ -47,15 +47,8 @@ export default function Equipo() {
           {jefe && (
             <div className="sec">
               <h3>Plantel de abridores</h3>
-              <p className="small mut">Todas las personas que pueden abrir en Gravity, una por línea. En cada apertura eliges quiénes participan y en qué zona (en Zonas, al crearla o con «Equipo, editar o eliminar»). Si alguien deja el equipo, sácalo de aquí: su historial se mantiene. Con el plantel cargado, solo se puede entrar con un nombre de esta lista.</p>
-              <textarea rows={8} value={txt} onChange={(e) => setTxt(e.target.value)} placeholder={"Camila Rojas\nDiego Pérez"} aria-label="Lista de abridores" />
-              <div className="fila" style={{ marginTop: 10 }}>
-                <button className="btn pri" onClick={async () => {
-                  try { await api("/api/equipo", { method: "PUT", body: JSON.stringify({ lista: txt.split("\n") }) }); setMsg("Plantel guardado."); cargar(); }
-                  catch (e) { setMsg((e as Error).message); }
-                }}>Guardar plantel</button>
-                {msg && <span className="mut">{msg}</span>}
-              </div>
+              <p className="small mut">El plantel son los usuarios con rol de apertura o administrador. Para agregar o sacar a alguien, entra a <a href="/usuarios">Usuarios</a>. Si alguien deja el equipo, su historial se mantiene.</p>
+              <p className="small">{d?.lista.length ? d.lista.join(" · ") : <span className="mut">Todavía no hay usuarios de apertura.</span>}</p>
             </div>
           )}
         </div>

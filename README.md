@@ -51,7 +51,7 @@ Todo el contenido del protocolo está en **`lib/protocolo.ts`**: reglas, checkli
 1. **Sube el proyecto a GitHub** (repositorio privado).
 2. En [vercel.com](https://vercel.com) → **Add New → Project** → importa el repositorio. Vercel detecta Next.js solo.
 3. Antes de desplegar, en **Environment Variables** agrega:
-   - `ABRIDOR_PIN`: el PIN para los abridores
+   - `ABRIDOR_PIN`: PIN compartido de abridores (opcional; deja de valer apenas creas el primer usuario de apertura en «Usuarios»)
    - `JEFE_PIN`: el PIN del jefe de abridores
    - `AUTH_SECRET`: un texto largo al azar (por ejemplo, lo que entrega `openssl rand -hex 32`)
 4. **Deploy**.

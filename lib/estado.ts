@@ -1,4 +1,4 @@
-import { ABRIDOR_CHECKS, CIERRE, COLORES, PREPARAR, REVISION_CHECKS } from "./protocolo";
+import { ABRIDOR_CHECKS, CIERRE, COLORES, PREPARAR, REVISION_CHECKS, letra } from "./protocolo";
 import { zonaVacia as zonaVaciaLocal, type Boulder, type Zona } from "./types";
 
 export const colorDe = (c: string) => COLORES.find((x) => x.c === c);
@@ -73,7 +73,7 @@ export const tonoEstado: Record<string, string> = {
   "Por revisar": "morado", "Falta jefe": "rojo", Bloqueado: "rojo", Aprobado: "verde",
 };
 
-export const codigo = (zona: number | string, n: number) => `Z${zona}-${String(n).padStart(2, "0")}`;
+export const codigo = (zona: number | string, n: number) => `${letra(zona)}-${String(n).padStart(2, "0")}`;
 
 // Ritmo de la zona: minutos promedio por boulder aprobado desde que terminó la preparación
 export function ritmo(z: Zona, meta: number) {

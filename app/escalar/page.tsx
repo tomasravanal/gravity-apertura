@@ -18,13 +18,13 @@ export default async function Escalar() {
           const colores = Array.from(new Set(bs.map((x) => x.b.presa).filter(Boolean)));
           return bs.length ? (
             <Link key={z.n} href={`/escalar/${z.n}`} className="cli-zona">
-              <b>{z.n}</b>
+              <b>{z.l}</b>
               <span>{z.nombre}</span>
               <small>{bs.length} boulder{bs.length === 1 ? "" : "s"}</small>
               <div className="cli-pts">{colores.slice(0, 8).map((c) => <i key={c} style={{ background: presaDe(c)?.hex }} />)}</div>
             </Link>
           ) : (
-            <div key={z.n} className="cli-zona off"><b>{z.n}</b><span>{z.nombre}</span><small>Sin boulders</small></div>
+            <div key={z.n} className="cli-zona off"><b>{z.l}</b><span>{z.nombre}</span><small>Sin boulders</small></div>
           );
         })}
       </div>

@@ -1,5 +1,6 @@
 import { K, get, mget, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
+import { plantel } from "@/lib/usuarios";
 import { mismo } from "@/lib/estado";
 import { TIPOS, type Gravedad, type Incidente } from "@/lib/incidentes";
 import type { Apertura } from "@/lib/types";
@@ -13,7 +14,7 @@ const grav = (g: unknown): Gravedad => (g === "grave" || g === "media" ? g : "le
 export async function GET() {
   const s = await sesion();
   if (!s) return json({ error: "Sesión vencida" }, 401);
-  const [todos, aperturas, equipo] = (await mget([K.incidentes, K.aperturas, K.abridores])) as [Incidente[] | null, Apertura[] | null, string[] | null];
+  const [[todos, aperturas], equipo] = (await Promise.all([mget([K.incidentes, K.aperturas]), plantel()])) as [[Incidente[] | null, Apertura[] | null], string[]];
   const lista = (todos || []).filter((i) => s.r === "jefe" || mismo(i.abridor, s.name) || mismo(i.reporta, s.name));
   return json({ sesion: s, incidentes: lista, aperturas: aperturas || [], equipo: equipo || [] });
 }

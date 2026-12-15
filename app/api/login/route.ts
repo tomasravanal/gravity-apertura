@@ -2,38 +2,45 @@ import { COOKIE, firmar, pines } from "@/lib/auth";
 import { json } from "@/lib/servidor";
 import { K, del, get, incr } from "@/lib/store";
 import { mismo } from "@/lib/estado";
+import { claveOk, limpiarUsuario, listar, rolSesion } from "@/lib/usuarios";
+import type { Sesion } from "@/lib/types";
 
 const MAX_INTENTOS = 5;
 const BLOQUEO_SEG = 600;
 
+// Entrar con usuario y contraseña.
+// 1) Usuarios creados en la plataforma. 2) Superadministrador: cualquier nombre + JEFE_PIN.
+// 3) Mientras no existan usuarios de apertura, sigue valiendo el PIN compartido ABRIDOR_PIN.
 export async function POST(req: Request) {
   const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 60);
-  const { name, pin } = (await req.json().catch(() => ({}))) as { name?: string; pin?: string };
-  const n = String(name || "").trim().slice(0, 40);
-  if (!n) return json({ error: "Escribe tu nombre." }, 400);
+  const { usuario, clave } = (await req.json().catch(() => ({}))) as { usuario?: string; clave?: string };
+  const escrito = String(usuario || "").trim().slice(0, 40);
+  const pw = String(clave || "");
+  if (!escrito || !pw) return json({ error: "Escribe tu usuario y contraseña." }, 400);
   const p = pines();
-  if (!p.abridor || !p.jefe) return json({ error: "Faltan los PIN en la configuración de Vercel (ABRIDOR_PIN y JEFE_PIN)." }, 500);
   const fallos = Number((await get<number>(K.intentos(ip))) || 0);
   if (fallos >= MAX_INTENTOS) return json({ error: "Demasiados intentos. Espera 10 minutos." }, 429);
-  const r = pin === p.jefe ? "jefe" : pin === p.abridor ? "abridor" : null;
-  if (!r) {
-    await incr(K.intentos(ip), BLOQUEO_SEG);
-    return json({ error: (() => { const q = Math.max(0, MAX_INTENTOS - fallos - 1); return q ? `PIN incorrecto. Te queda${q === 1 ? "" : "n"} ${q} intento${q === 1 ? "" : "s"}.` : "PIN incorrecto. Espera 10 minutos para volver a intentar."; })() }, 401);
-  }
-  // Si el jefe cargó la lista del equipo, los abridores entran con un nombre de la lista
-  let nombre = n;
-  if (r === "abridor") {
+
+  const usuarios = await listar();
+  const u = usuarios.find((x) => x.usuario === limpiarUsuario(escrito));
+  let s: Omit<Sesion, "exp"> | null = null;
+  if (u && claveOk(u, pw)) s = { r: rolSesion(u.rol), name: u.nombre, u: u.usuario };
+  else if (p.jefe && pw === p.jefe) s = { r: "jefe", name: escrito, sa: true };
+  else if (p.abridor && pw === p.abridor && !usuarios.some((x) => x.rol === "apertura")) {
     const lista = (await get<string[]>(K.abridores)) || [];
-    if (lista.length) {
-      const m = lista.find((x) => mismo(x, n));
-      if (!m) return json({ error: "Tu nombre no está en la lista del equipo. Pídele al jefe que te agregue." }, 403);
-      nombre = m;
-    }
+    const m = lista.length ? lista.find((x) => mismo(x, escrito)) : escrito;
+    if (!m) return json({ error: "Tu nombre no está en el equipo. Pídele a un administrador que te cree un usuario." }, 403);
+    s = { r: "abridor", name: m };
+  }
+  if (!s) {
+    await incr(K.intentos(ip), BLOQUEO_SEG);
+    const q = Math.max(0, MAX_INTENTOS - fallos - 1);
+    return json({ error: q ? `Usuario o contraseña incorrectos. Te queda${q === 1 ? "" : "n"} ${q} intento${q === 1 ? "" : "s"}.` : "Usuario o contraseña incorrectos. Espera 10 minutos para volver a intentar." }, 401);
   }
   if (fallos) await del(K.intentos(ip));
   const dias = 30;
-  const token = await firmar({ r, name: nombre, exp: Date.now() + dias * 864e5 });
-  const res = json({ ok: true, r, name: nombre });
+  const token = await firmar({ ...s, exp: Date.now() + dias * 864e5 });
+  const res = json({ ok: true, r: s.r, name: s.name, ir: s.r === "recepcion" ? "/incidentes" : "/" });
   res.headers.append(
     "Set-Cookie",
     `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${dias * 86400}${process.env.NODE_ENV === "production" ? "; Secure" : ""}`

@@ -1,5 +1,6 @@
 import { K, del, get, hgetall, incr, mget, set, tocar, update } from "@/lib/store";
 import { json, sesion } from "@/lib/servidor";
+import { plantel as leerPlantel } from "@/lib/usuarios";
 import { ZONAS } from "@/lib/protocolo";
 import { zonaVacia, type Apertura, type Borrada, type Zona } from "@/lib/types";
 import { planBase, type Plan } from "@/lib/plan";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const s = await sesion();
   const pid = new URL(req.url).searchParams.get("id");
-  const [lista0, pap0, plan0] = await mget([K.aperturas, K.papelera, K.abridores]);
+  const [[lista0, pap0], plan0] = await Promise.all([mget([K.aperturas, K.papelera]), s?.r === "jefe" ? leerPlantel() : Promise.resolve([] as string[])]);
   const lista = (lista0 as Apertura[]) || [];
   const jefe = s?.r === "jefe";
   const papelera = jefe ? (pap0 as Borrada[]) || [] : [];

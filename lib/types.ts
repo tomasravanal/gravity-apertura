@@ -55,7 +55,9 @@ export type Op =
   | { op: "set"; path: string[]; value: unknown }
   | { op: "del"; path: string[] };
 
-export type Sesion = { r: "abridor" | "jefe"; name: string; exp: number };
+// r: "jefe" = administrador (sa: superadministrador de la variable de entorno), "abridor" = apertura, "recepcion" = recepción
+export type Sesion = { r: "abridor" | "jefe" | "recepcion"; name: string; exp: number; u?: string; sa?: boolean };
+export const etiquetaRol = (s: Sesion) => (s.sa ? "superadmin" : s.r === "jefe" ? "admin" : s.r === "recepcion" ? "recepción" : "apertura");
 
 export const zonaVacia = (): Zona => ({
   abridor: "",

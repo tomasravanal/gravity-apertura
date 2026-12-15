@@ -18,6 +18,7 @@ export type Boulder = {
   obs: string;
   createdAt: string;
   foto?: string; // marca de tiempo de la última foto
+  corregir?: string; // nota del jefe: qué corregir antes de aprobar
   t?: { terminado?: string; revisado?: string; aprobado?: string };
 };
 
@@ -32,6 +33,7 @@ export type Zona = {
   prep: Flags;
   boulders: Record<string, Boulder>;
   cierre: Flags;
+  chequeo?: Flags; // chequeo de la zona que hace el jefe
   reportes: Record<string, Reporte>;
   jefe: { aprobado: boolean; por: string; at: string };
   historial?: Evento[];

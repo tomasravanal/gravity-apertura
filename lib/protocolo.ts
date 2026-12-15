@@ -21,16 +21,17 @@ export const NIVELES_NOTA =
 
 export const REGLAS: [string, string][] = [
   ["Nadie debajo", "Con el gimnasio cerrado el riesgo son los otros abridores: nadie trabaja ni pasa bajo tu muro mientras instalas."],
-  ["Nada se habilita sin revisión", "Cada boulder lo revisa otro abridor. La zona se abre al público solo con el OK del jefe de abridores."],
+  ["Nada se habilita sin revisión", "El jefe de abridores revisa la zona y cada boulder. La zona se abre al público solo con su aprobación."],
   ["Ante la duda, se detiene", "Si algo se ve mal, se para, se retira y se avisa al jefe de abridores."],
 ];
 
 export type Item = { k: string; t: string };
 
+// ── Información de apoyo para abridores (se muestra en la Guía, no son checks) ──
 export const PREPARAR: Item[] = [
-  { k: "vecinos", t: "Coordinar con las zonas vecinas: nadie trabaja ni pasa debajo de tu muro." },
-  { k: "desmontar", t: "Boulders anteriores desmontados. Presas bajadas fuera de las colchonetas." },
-  { k: "muro", t: "Muro, volúmenes e insertos revisados a la vista." },
+  { k: "vecinos", t: "Coordina con las zonas vecinas: nadie trabaja ni pasa debajo de tu muro." },
+  { k: "desmontar", t: "Desmonta los boulders anteriores y baja las presas fuera de las colchonetas." },
+  { k: "muro", t: "Revisa a la vista el muro, los volúmenes y los insertos." },
   { k: "tornillos", t: "Tornillo cortado, deformado, oxidado o suelto: se saca y ese punto queda fuera de uso hasta reemplazarlo." },
   { k: "colchonetas", t: "Colchonetas unidas, sin huecos y cubriendo toda la caída." },
   { k: "herramientas", t: "Herramientas en buen estado y adecuadas al trabajo." },
@@ -45,14 +46,34 @@ export const DURANTE: string[] = [
   "Si alguien se pone debajo mientras instalas, se detiene el trabajo.",
 ];
 
-// Lo que marca quien abrió el boulder antes de pedir revisión
-export const ABRIDOR_CHECKS: Item[] = [
-  { k: "secuencia", t: "Secuencia probada o simulada completa" },
-  { k: "caidas", t: "Caídas evaluadas desde los puntos más altos" },
-  { k: "chapa", t: "Chapa del color puesta, firme y visible desde el inicio" },
+// Antes de dar por terminado un boulder
+export const AL_TERMINAR_BOULDER: string[] = [
+  "Prueba o simula la secuencia completa.",
+  "Evalúa las caídas desde los puntos más altos y exigentes.",
+  "Pon la chapa del color: firme y visible desde el inicio.",
+  "Ingresa el boulder en la app: color de chapa, nivel − o + y color de presas.",
 ];
 
-// Lo que marca el revisor (otro abridor)
+// Antes de avisar que la zona está lista para el chequeo
+export const CIERRE: Item[] = [
+  { k: "presas", t: "Presas que sobraron ordenadas por color y tipo, en un lugar estable." },
+  { k: "herramientas", t: "Herramientas y tornillos recogidos. Tornillos dañados marcados." },
+  { k: "colchonetas", t: "Colchonetas sin objetos y zona limpia." },
+  { k: "informe", t: "Faltantes, daños o riesgos avisados al jefe o registrados en Incidentes." },
+];
+
+// ── Chequeo de zona: lo marca el jefe de abridores o un administrador ──
+// De la zona, cuando los abridores terminaron
+export const ZONA_CHECKS: Item[] = [
+  { k: "limpia", t: "Zona limpia: sin presas, tornillos ni herramientas en el piso ni en las colchonetas" },
+  { k: "colchonetas", t: "Colchonetas unidas, sin huecos y cubriendo toda la caída" },
+  { k: "muro", t: "Muro, volúmenes e insertos sin daños; tornillos dañados retirados y marcados" },
+  { k: "presas", t: "Presas sobrantes ordenadas y fuera de la zona" },
+  { k: "reparto", t: "Cantidad y colores de boulders según el reparto de la zona" },
+  { k: "vecinos", t: "Sin cruces peligrosos ni caídas compartidas con zonas vecinas" },
+];
+
+// De cada boulder
 export const REVISION_CHECKS: Item[] = [
   { k: "fijacion", t: "Presas y volúmenes firmes, refuerzos turbo puestos, sin tornillos dañados" },
   { k: "altura", t: "Altura dentro del límite del color" },
@@ -61,13 +82,10 @@ export const REVISION_CHECKS: Item[] = [
   { k: "chapa", t: "Chapa firme, visible y sin riesgo de golpe" },
   { k: "entorno", t: "Sin colores que se confundan cerca ni cruces con otro boulder" },
 ];
-
-export const CIERRE: Item[] = [
-  { k: "presas", t: "Presas bajadas ordenadas por color y tipo, en un lugar estable." },
-  { k: "herramientas", t: "Herramientas y tornillos recogidos. Tornillos dañados marcados." },
-  { k: "colchonetas", t: "Colchonetas sin objetos y zona limpia." },
-  { k: "informe", t: "Faltantes, daños o riesgos anotados en los reportes de la zona." },
-];
+// Encabezados cortos para la tabla de chequeo
+export const REVISION_CORTO: Record<string, string> = {
+  fijacion: "Presas firmes", altura: "Altura ok", caidas: "Caída limpia", dificultad: "Dificultad del color", chapa: "Chapa visible", entorno: "Sin confusión",
+};
 
 export type Color = {
   c: string; hex: string; ink: string; v: string; nivel: string; menos: string; mas: string;
@@ -78,7 +96,7 @@ export const COLORES: Color[] = [
   { c: "Verde", menos: "VB", mas: "V0", hex: "#8BCB4C", ink: "#1d2a10", v: "VB–V0", nivel: "Muy fácil", max: 3,
     perfil: "Para quien empieza. Movimientos simples, como una escalera. Presas grandes y fáciles de ver.",
     evitar: "Técnica avanzada, fuerza máxima, dinámicos exigentes." },
-  { c: "Amarillo", menos: "V0", mas: "V1", hex: "#EDE837", ink: "#2b2a05", v: "V0–V1", nivel: "Fácil", max: 3.5,
+  { c: "Amarillo", menos: "V0", mas: "V1", hex: "#EDE837", ink: "#2b2a05", v: "V0–V1", nivel: "Fácil", max: 3,
     perfil: "Técnica básica. Presas buenas y posiciones estables. Puede sumar presas intermedias o giros simples.",
     evitar: "Depender de fuerza elevada." },
   { c: "Azul", menos: "V2", mas: "V3", hex: "#375B9A", ink: "#ffffff", v: "V2–V3", nivel: "Mediano", max: 3.5,
@@ -129,9 +147,9 @@ export const PARES_NOTA =
   "Si no hay contraste suficiente con la luz de la sala: cambiar la chapa, reubicar el boulder o usar una identificación extra aprobada por el jefe de abridores.";
 
 export const CHAPA: string[] = [
-  "Se pone apenas termina la apertura y antes de pedir revisión.",
+  "Se pone apenas termina la apertura, antes del chequeo de zona.",
   "Corresponde a la dificultad, se ve desde el inicio y está firme.",
   "No debe ser un obstáculo ni un riesgo de golpe.",
-  "Si la dificultad cambia en la revisión, se cambia la chapa.",
+  "Si la dificultad cambia en el chequeo, se cambia la chapa y se corrige en la app.",
 ];
 

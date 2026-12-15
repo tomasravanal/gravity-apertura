@@ -54,7 +54,7 @@ export default function Panel() {
     const ZONAS = d.zonasDef?.length ? d.zonasDef : ZONAS_BASE;
     return ZONAS.map((z) => {
       const zona = { ...zonaVacia(), ...(d.zonas?.[z.n] || {}) };
-      return { z, zona, r: resumenZona(zona) };
+      return { z, zona, r: resumenZona(zona, totalZona(d.plan, z.n)) };
     });
   }, [d]);
   const conteo = useMemo(() => {
@@ -68,10 +68,10 @@ export default function Panel() {
   const total = res.reduce((a, x) => a + x.r.bs.length, 0);
   const aprob = res.reduce((a, x) => a + x.r.aprobados, 0);
   const listas = res.filter((x) => x.r.estado === "Lista").length;
-  const pendJefe = res.flatMap(({ z, zona }) =>
-    ordenBoulders(zona).filter(([, b]) => estadoBoulder(b) === "Falta jefe" && necesitaJefe(b)).map(([bid, b]) => ({ z, bid, b })));
+  const pendJefe: { z: ZonaDef; bid: string; b: Zona["boulders"][string] }[] = [];
   const reportes = res.flatMap(({ z, zona }) => Object.entries(zona.reportes || {}).filter(([, r]) => !r.resuelto).map(([rid, r]) => ({ z, rid, r })));
-  const porAprobar = res.filter((x) => x.r.estado === "Por aprobar");
+  // zonas que esperan el chequeo del jefe (los abridores ya ingresaron todo) o listas para aprobar
+  const porAprobar = res.filter((x) => x.r.estado === "Lista para chequeo" || (x.r.listaParaJefe && x.r.estado !== "Lista"));
 
   async function plan(body: Record<string, unknown>) {
     if (!d?.id) return;
@@ -224,7 +224,7 @@ export default function Panel() {
                 </Link>
               ))}
             </div>
-            <p className="small mut">Círculo lleno: boulder aprobado. Círculo con centro blanco: aún en apertura o revisión.</p>
+            <p className="small mut">Círculo lleno: boulder aprobado en el chequeo. Círculo con centro blanco: ingresado, falta chequearlo.</p>
           </div>
         </section>
       )}
@@ -235,13 +235,13 @@ export default function Panel() {
             <h2>Pendientes del jefe de abridores</h2>
             <div className="alertas">
               {porAprobar.map(({ z }) => (
-                <div className="alerta" key={`z${z.n}`}><span><b>{z.nombre}</b> terminó todo y espera tu aprobación para abrir al público.</span><Link className="btn chico pri" href={`/zona/${z.n}?id=${d.id}#aprobacion`}>Revisar zona</Link></div>
+                <div className="alerta" key={`z${z.n}`}><span><b>{z.nombre}</b> {res.find((x) => x.z.n === z.n)?.r.listaParaJefe ? "está chequeada y espera tu aprobación para abrir al público." : "terminó de ingresar sus boulders y espera el chequeo."}</span><Link className="btn chico pri" href={`/chequeo?id=${d.id}&n=${z.n}`}>Chequear zona</Link></div>
               ))}
               {pendJefe.map(({ z, bid, b }) => (
-                <div className="alerta" key={bid}><span><b>{z.nombre} · boulder {b.n}</b> ({b.color}, {b.altura} m{b.expuesto ? ", expuesto" : ""}) necesita tu OK de altura o exposición.</span><Link className="btn chico" href={`/zona/${z.n}?id=${d.id}#b-${bid}`}>Ver boulder</Link></div>
+                <div className="alerta" key={bid}><span><b>{z.nombre} · boulder {b.n}</b> ({b.color}, {b.altura} m{b.expuesto ? ", expuesto" : ""}) necesita tu OK de altura o exposición.</span><Link className="btn chico" href={`/chequeo?id=${d.id}&n=${z.n}`}>Ver boulder</Link></div>
               ))}
               {reportes.map(({ z, rid, r }) => (
-                <div className="alerta" key={rid}><span><b>{z.nombre}:</b> {r.texto} <span className="mut small">({r.autor})</span></span><Link className="btn chico" href={`/zona/${z.n}?id=${d.id}#reportes`}>Ver reporte</Link></div>
+                <div className="alerta" key={rid}><span><b>{z.nombre}:</b> {r.texto} <span className="mut small">({r.autor})</span></span><button className="btn chico" onClick={() => fetch(`/api/zona?id=${encodeURIComponent(d.id!)}&n=${z.n}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ops: [{ op: "set", path: ["reportes", rid, "resuelto"], value: true }] }) }).then(() => cargar())}>Marcar resuelto</button></div>
               ))}
             </div>
           </div>
@@ -411,9 +411,13 @@ export default function Panel() {
 }
 
 function MiTurno({ ap, yo, zonas: ZONAS }: { ap: Apertura; yo: string; zonas: ZonaDef[] }) {
-  if (!participantes(ap).length) return null;
   const mia = Object.entries(ap.zonas || {}).find(([, v]) => nombres(v).some((x) => x.toLowerCase() === yo.toLowerCase()));
   const z = mia ? ZONAS.find((x) => String(x.n) === mia[0]) : null;
+  // El abridor entra directo a su zona (salvo que venga de «Todas las zonas»)
+  useEffect(() => {
+    if (z && !new URLSearchParams(location.search).get("id")) location.replace(`/zona/${z.n}?id=${encodeURIComponent(ap.id)}`);
+  }, [z, ap.id]);
+  if (!participantes(ap).length) return null;
   if (z) return <p className="in aviso bien">Hoy abres la <b>{z.nombre}</b>. <Link href={`/zona/${z.n}?id=${encodeURIComponent(ap.id)}`}>Ir a tu tarjeta</Link></p>;
   if ((ap.apoyo || []).some((v) => v.toLowerCase() === yo.toLowerCase())) return <p className="in aviso jefe">Hoy estás de <b>apoyo</b>: revisa boulders de otras zonas y ayuda donde haga falta.</p>;
   return <p className="in aviso mal">No estás en el equipo de esta apertura. Puedes mirar, pero no firmar. Si es un error, pídele al jefe que te agregue.</p>;

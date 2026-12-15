@@ -10,6 +10,7 @@ const FRANJA = ["#8BCB4C", "#EDE837", "#375B9A", "#DD4236", "#8645A6", "#231F20"
 // Íconos simples de trazo para la barra del teléfono
 const I: Record<string, string> = {
   zonas: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  chequeo: "M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11",
   incidentes: "M12 3 2 20h20L12 3zm0 6v5m0 3v.5",
   historial: "M4 19V9m5 10V5m5 14v-7m5 7V8",
   mas: "M5 12h.01M12 12h.01M19 12h.01",
@@ -47,10 +48,11 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
   }, [s]);
   const cambiarGym = (id: string) => { elegirGym(id); location.href = s?.r === "recepcion" ? "/incidentes" : p.startsWith("/zona") ? "/" : location.pathname; };
   const q = id ? `?id=${encodeURIComponent(id)}` : "";
-  const href = (h: string) => (h === "/" ? `${h}${q}` : h);
+  const href = (h: string) => (h === "/" || h === "/chequeo" ? `${h}${q}` : h);
   const enZonas = p === "/" || p.startsWith("/zona");
   const todos: [string, string, string][] = [
     ["/", "Zonas", "zonas"],
+    ["/chequeo", "Chequeo de zona", "chequeo"],
     ["/guia", "Guía", "guia"],
     ["/chapas", "QR del gimnasio", "chapas"],
     ["/equipo", "Equipo", "equipo"],
@@ -61,10 +63,12 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
     ["/ajustes", "Ajustes", "ajustes"],
   ];
   // Cada rol ve solo lo que puede usar
+  // Abridor: lo mínimo (su zona, la guía e incidentes). Jefe y administradores: todo.
   const links = todos.filter(([h]) =>
-    s?.r === "recepcion" ? h === "/incidentes" : h === "/usuarios" || h === "/ajustes" ? s?.r === "jefe" : true);
-  const abajo = links.filter(([, , k]) => ["zonas", "incidentes", "historial"].includes(k));
-  const resto = links.filter(([, , k]) => !["zonas", "incidentes", "historial"].includes(k));
+    s?.r === "recepcion" ? h === "/incidentes" : s?.r === "abridor" ? ["/", "/guia", "/incidentes"].includes(h) : true);
+  const ABAJO = s?.r === "abridor" ? ["zonas", "guia", "incidentes"] : ["zonas", "chequeo", "incidentes"];
+  const abajo = links.filter(([, , k]) => ABAJO.includes(k));
+  const resto = links.filter(([, , k]) => !ABAJO.includes(k));
   const marca = s?.r === "recepcion" ? "/incidentes" : `/${q}`;
   const activo = (h: string) => (h === "/" ? enZonas : p === h);
   return (
@@ -72,7 +76,7 @@ export function Barra({ s, id }: { s?: Sesion | null; id?: string | null }) {
       <nav className="barra">
         <Link href={marca} className="marca">GRAVITY</Link>
         <div className="links">
-          {links.map(([h, t]) => <Link key={h} href={href(h)} className={activo(h) ? "on" : ""}>{h === "/chapas" ? "QR" : t}</Link>)}
+          {links.map(([h, t]) => <Link key={h} href={href(h)} className={activo(h) ? "on" : ""}>{h === "/chapas" ? "QR" : h === "/chequeo" ? "Chequeo" : t}</Link>)}
         </div>
         {gyms.length > 1 && (
           <select className="selgym" aria-label="Gimnasio" value={gym} onChange={(e) => cambiarGym(e.target.value)}>

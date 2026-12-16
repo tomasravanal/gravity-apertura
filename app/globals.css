@@ -613,3 +613,5 @@ h3{font-weight:700}
 .ch-zi .ch-zl{grid-row:span 2}
 .ch-zi .ch-pill{justify-self:start;grid-column:2}
 .ch-zi .mut.small{-webkit-line-clamp:1}
+/* Siempre claro, como en los borradores (aunque el celular esté en modo oscuro) */
+:root{color-scheme:light;--bg:#FAF9F7}

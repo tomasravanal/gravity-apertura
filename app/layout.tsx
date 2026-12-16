@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: "Apertura Gravity",
   description: "Protocolo de apertura de boulders por zona: tarjeta de zona, revisión cruzada y panel del jefe de abridores.",
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#2a272b" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

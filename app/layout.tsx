@@ -10,7 +10,11 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
+      <head>
+        {/* Aplica el modo oscuro antes de pintar, si la persona lo eligió */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('ga-tema')==='oscuro')document.documentElement.dataset.tema='oscuro'}catch(e){}" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -5,7 +5,7 @@ import { abridoresZona, nombres, textoAbridores, type Boulder, type Op, type Ses
 
 // Aplica cambios puntuales a una zona, con permisos, historial y tiempos.
 // El chequeo (de la zona y de cada boulder) lo hace solo el jefe de abridores o un administrador
-const CHEQUEO_BOULDER = new Set(["okJefe", "abridor", "revChecks", "revisor", "altura", "expuesto"]);
+const CHEQUEO_BOULDER = new Set(["okJefe", "revChecks", "revisor", "altura", "expuesto"]);
 const SOLO_JEFE = (p: string[]) =>
   p[0] === "jefe" || p[0] === "chequeo" || (p[0] === "boulders" && CHEQUEO_BOULDER.has(p[2])) || (p[0] === "reportes" && p[2] === "resuelto");
 
@@ -94,10 +94,23 @@ export function aplicar(z: Zona, ops: Op[], s: Sesion): Zona {
       if (p.length === 2 && o.op === "set") {
         const nb = v as Boulder;
         if (!nb || typeof nb !== "object") throw new Error("Boulder inválido.");
-        // un boulder nuevo nace sin revisión y a nombre de quien lo crea
-        (o as { value: unknown }).value = { ...nb, abridor: jefe && nb.abridor ? String(nb.abridor) : s.name, altura: jefe ? String(nb.altura || "") : "", expuesto: jefe ? Boolean(nb.expuesto) : false, abridorChecks: {}, revisor: "", revChecks: {}, okJefe: false, corregir: "", t: {} };
+        // un boulder nuevo nace sin revisión. Queda a nombre de quien lo crea, o de otro abridor
+        // de la misma zona si lo eligieron (zonas compartidas). El jefe puede poner a cualquiera.
+        const delEquipo = abridoresZona(out).find((x) => nb.abridor && mismo(x, String(nb.abridor)));
+        (o as { value: unknown }).value = { ...nb, abridor: jefe && nb.abridor ? String(nb.abridor) : delEquipo || s.name, altura: jefe ? String(nb.altura || "") : "", expuesto: jefe ? Boolean(nb.expuesto) : false, abridorChecks: {}, revisor: "", revChecks: {}, okJefe: false, corregir: "", t: {} };
       }
       if (p.length >= 3 && !b) throw new Error("Ese boulder ya no existe.");
+      // quién abrió el boulder: en una zona compartida, sus abridores pueden elegir a otro abridor de la zona
+      if (b && p[2] === "abridor") {
+        if (p.length !== 3 || o.op !== "set") throw new Error("Cambio no permitido.");
+        if (!jefe) {
+          const eq = abridoresZona(out);
+          const elegido = eq.find((x) => mismo(x, String(v || "")));
+          if (!eq.some((x) => mismo(x, s.name)) && !mismo(b.abridor, s.name)) throw new Error("Solo los abridores de la zona pueden cambiar quién abrió el boulder.");
+          if (!elegido) throw new Error("Elige a un abridor de esta zona.");
+          (o as { value: unknown }).value = elegido;
+        } else (o as { value: unknown }).value = String(v || "").trim().slice(0, 60);
+      }
       // el abridor solo puede dar por lista una corrección (borrar la nota), no escribirla
       if (b && p[2] === "corregir" && !jefe && v) throw new Error("La corrección la pide el jefe en el chequeo.");
       // al aprobar, queda a nombre de quien hizo el chequeo

@@ -58,17 +58,18 @@ export default function ZonaPage() {
             <Editor
               titulo={editado ? `Boulder ${codigo(zinfo!.l, editado.n)}` : `Boulder ${codigo(zinfo!.l, sig)}`}
               zona={zinfo!.nombre} presas={presas} inicial={editado || undefined}
+              equipo={abZ} porDefecto={soyAbridor || !abZ.length ? yo : abZ[0]}
               sugerido={editado ? undefined : libre}
               apId={id!} n={n} bid={editando === "nuevo" ? null : editando} avisar={setToast} recargar={cargar}
               cancelar={() => setEditando(null)}
               borrar={editado ? () => { if (window.confirm(`¿Borrar el boulder ${codigo(zinfo!.l, editado.n)}?`)) { guardar([{ op: "del", path: ["boulders", editando] }]); setEditando(null); } } : undefined}
               guardar={(v) => {
                 if (editado) {
-                  const ops = (["color", "nivel", "presa"] as const).filter((k) => editado[k] !== v[k]).map((k) => ({ op: "set" as const, path: ["boulders", editando, k], value: v[k] }));
+                  const ops = (["color", "nivel", "presa", "abridor"] as const).filter((k) => editado[k] !== v[k]).map((k) => ({ op: "set" as const, path: ["boulders", editando, k], value: v[k] }));
                   if (editado.corregir) ops.push({ op: "set", path: ["boulders", editando, "corregir"], value: "" });
                   if (ops.length) guardar(ops);
                 } else {
-                  const b: Boulder = { n: sig, ...v, altura: "", linea: "", abridor: soyAbridor || !abZ.length ? yo : abZ[0], abridorChecks: {}, revisor: "", revChecks: {}, expuesto: false, okJefe: false, obs: "", createdAt: new Date().toISOString() };
+                  const b: Boulder = { n: sig, ...v, altura: "", linea: "", abridorChecks: {}, revisor: "", revChecks: {}, expuesto: false, okJefe: false, obs: "", createdAt: new Date().toISOString() };
                   guardar([{ op: "set", path: ["boulders", uid()], value: b }]);
                 }
                 setEditando(null);
@@ -140,6 +141,7 @@ export default function ZonaPage() {
                     <span className="ab-cod">{codigo(zinfo!.l, b.n)}</span>
                     {c ? <span className="chapa" style={{ background: c.hex, color: c.ink }}>{c.c} {signo(b.nivel)}</span> : <span className="pill rojo">Sin color</span>}
                     {pr ? <><span className="punto-p" style={{ background: fondoPresa(pr) }} /><span className="small">{pr.nombre}</span></> : <span className="small" style={{ color: "var(--rojo)" }}>sin presas</span>}
+                    {abZ.length > 1 && b.abridor && <span className="small mut ab-quien-l">{b.abridor.split(" ")[0]}</span>}
                     <span className={`pill ${tonoEstado[e]} ab-est`}>{e === "Por revisar" ? "Ingresado" : e}</span>
                   </button>
                 );
@@ -159,10 +161,11 @@ export default function ZonaPage() {
   );
 }
 
-type Valores = { color: string; nivel: "" | "-" | "+"; presa: string };
+type Valores = { color: string; nivel: "" | "-" | "+"; presa: string; abridor: string };
 
-function Editor({ titulo, zona, presas, inicial, sugerido, guardar, cancelar, borrar, apId, n, bid, avisar, recargar }: {
+function Editor({ titulo, zona, presas, inicial, sugerido, equipo, porDefecto, guardar, cancelar, borrar, apId, n, bid, avisar, recargar }: {
   titulo: string; zona: string; presas: PresaDef[]; inicial?: Boulder; sugerido?: { color: string; nivel: string };
+  equipo: string[]; porDefecto: string;
   guardar: (v: Valores) => void; cancelar: () => void; borrar?: () => void;
   apId: string; n: number; bid: string | null; avisar: (t: string) => void; recargar: () => void;
 }) {
@@ -170,7 +173,10 @@ function Editor({ titulo, zona, presas, inicial, sugerido, guardar, cancelar, bo
     color: inicial?.color || sugerido?.color || "",
     nivel: (inicial?.nivel || (sugerido?.nivel as Valores["nivel"]) || "") as Valores["nivel"],
     presa: inicial?.presa || "",
+    abridor: inicial?.abridor || porDefecto,
   });
+  // En zonas compartidas se elige quién abrió el boulder (si no, queda a nombre de quien lo ingresa)
+  const opciones = Array.from(new Set([...equipo, ...(inicial?.abridor && !equipo.some((x) => mismo(x, inicial.abridor)) ? [inicial.abridor] : [])]));
   const [subiendo, setSubiendo] = useState(false);
   const c = colorDe(v.color);
   const pr = presaEn(presas, v.presa);
@@ -187,6 +193,19 @@ function Editor({ titulo, zona, presas, inicial, sugerido, guardar, cancelar, bo
       <div className="ab-ed-top"><button className="lnk" onClick={cancelar}>‹ {zona}</button><b>{titulo}</b><button className="lnk" onClick={cancelar}>Cancelar</button></div>
       {inicial?.corregir && <div className="aviso mal"><b>Corregir:</b> {inicial.corregir}</div>}
       {sugerido && !inicial && <div className="aviso jefe">Sugerido por el reparto: <b>{sugerido.color} {signo(sugerido.nivel)}</b>. Puedes cambiarlo.</div>}
+
+      {opciones.length > 1 && (
+        <section className="card ab-paso">
+          <div className="paso"><i>✎</i>¿Quién abrió este boulder?</div>
+          <div className="ab-quien" role="radiogroup" aria-label="Quién abrió este boulder">
+            {opciones.map((x) => (
+              <button key={x} role="radio" aria-checked={mismo(v.abridor, x)} className={`ab-pr ${mismo(v.abridor, x) ? "on" : ""}`} onClick={() => setV({ ...v, abridor: x })}>
+                <span className="ini-q" aria-hidden>{x.trim().charAt(0).toUpperCase()}</span>{x}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="card ab-paso">
       <div className="paso"><i>1</i>Color de chapa{c && <span className="mut">{c.c}</span>}</div>
@@ -225,6 +244,7 @@ function Editor({ titulo, zona, presas, inicial, sugerido, guardar, cancelar, bo
             {pr && <><span className="punto-p" style={{ background: fondoPresa(pr) }} /><span>{textoPresa(pr)}</span></>}
           </span>
         </div>
+        {opciones.length > 1 && <div className="ab-res"><span className="mut">Abrió</span><b>{v.abridor}</b></div>}
         <button className="btn pri ab-grande" disabled={!listo} onClick={() => guardar(v)}>{inicial ? "Guardar cambios" : "Guardar boulder"}</button>
         {!listo && <p className="mut small" style={{ textAlign: "center", margin: 0 }}>Elige color de chapa, nivel y color de presas.</p>}
       </section>

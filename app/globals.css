@@ -626,3 +626,8 @@ h3{font-weight:700}
 .tema:hover{box-shadow:inset 0 0 0 1.5px var(--line)}
 @media(max-width:720px){.barra{gap:8px}.quien{margin-left:auto}}
 :root[data-tema=oscuro] [style*="rgb(35, 31, 32)"],:root[data-tema=oscuro] [style*="#231F20" i]{box-shadow:inset 0 0 0 1.5px #ffffff55}
+.ab-quien{display:flex;flex-wrap:wrap;gap:8px}
+.ini-q{width:24px;height:24px;border-radius:50%;background:var(--bg);color:var(--ink);display:grid;place-items:center;font-weight:700;font-size:12px}
+.ab-pr.on .ini-q{background:#ffffff33;color:inherit}
+.ab-quien-l{margin-left:auto}
+.ab-quien-l+.ab-est{margin-left:8px}

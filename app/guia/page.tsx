@@ -14,6 +14,10 @@ export default async function Guia() {
       <Barra s={s} />
       <header className="band">
         <div className="in">
+          <div className="g-logos">
+            <img src="/logos/gravity.png" alt="Gravity Climbing Gym" className="g-logo-gravity" />
+            <img src="/logos/chileclimbers.png" alt="Chileclimbers" className="g-logo-chc" />
+          </div>
           <div className="g-marca">GRAVITY · Guía para abridores</div>
           <h1>Cómo <b>abrimos</b></h1>
           <p className="lead">Todo lo que necesitas para trabajar tu zona: cómo prepararla, instalar con seguridad, qué ingresar en la app y qué revisa el jefe antes de abrirla al público. Más abajo, los criterios de colores, alturas, caídas y chapas.</p>

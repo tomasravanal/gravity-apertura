@@ -466,6 +466,10 @@ input,select,textarea{background:var(--card)}
 }
 /* Guía */
 .g-marca{letter-spacing:.2em;font-weight:700;font-size:12px;color:var(--mut);margin-bottom:6px;text-transform:uppercase}
+.g-logos{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:18px}
+.g-logo-gravity{height:96px;width:auto}
+.g-logo-chc{height:34px;width:auto}
+@media screen{:root[data-tema=oscuro] .g-logos img{filter:invert(.9)}}
 .g-reglas{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
 .g-reglas p{margin:6px 0 0}
 .g-pasos{display:flex;flex-direction:column;gap:14px;margin-top:16px}
